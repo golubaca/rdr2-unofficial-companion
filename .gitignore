@@ -1,0 +1,32 @@
+# Xcode
+ios/build/
+ios/build-device/
+ios/DerivedData/
+ios/RDR2Companion.xcodeproj/
+*.xcuserstate
+xcuserdata/
+.DS_Store
+
+# Android / Gradle
+android/.gradle/
+android/.kotlin/
+android/.idea/
+android/build/
+android/app/build/
+android/local.properties
+android/captures/
+*.iml
+*.hprof
+
+# Python
+__pycache__/
+*.pyc
+
+# Local reference images (Rockstar artwork; too large for GitHub)
+/assets/
+
+# Release output and Android signing (never commit the keystore or its passwords)
+/dist/
+android/keystore.properties
+*.jks
+*.keystore

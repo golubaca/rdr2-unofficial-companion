@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- The plugin speaks cleartext ws:// on a user-entered LAN/Tailscale address. -->
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

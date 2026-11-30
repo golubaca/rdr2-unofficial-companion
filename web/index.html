@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RDR2 Companion</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+  :root { --bg:#16130f; --panel:#221d17; --line:#3a3128; --text:#eadfcf; --dim:#9c8d78; --red:#c0392b; --gold:#d4a446; --blue:#5b8fb9; --green:#7fa650; }
+  * { box-sizing: border-box; }
+  body { margin:0; height:100vh; display:grid; grid-template-columns:1fr 340px; background:var(--bg); color:var(--text); font:14px/1.4 system-ui, sans-serif; }
+  #map { width:100%; height:100vh; background:#1b1712; }
+  #map.leaflet-container { cursor:crosshair; }
+  .arrow svg { display:block; transition:transform .2s; filter:drop-shadow(0 0 2px #000); }
+  aside { background:var(--panel); border-left:1px solid var(--line); padding:14px; overflow-y:auto; }
+  h2 { font-size:12px; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); margin:18px 0 8px; }
+  .row { display:flex; justify-content:space-between; gap:8px; margin:3px 0; }
+  .dim { color:var(--dim); }
+  .stat { margin:8px 0; }
+  .stat .row span:last-child { font-variant-numeric:tabular-nums; }
+  .bar { height:8px; background:#0006; border-radius:4px; overflow:hidden; }
+  .bar i { display:block; height:100%; width:0; transition:width .2s; }
+  .core { height:3px; margin-top:2px; }
+  input, button { font:inherit; color:var(--text); background:#0004; border:1px solid var(--line); border-radius:6px; padding:5px 8px; }
+  button { cursor:pointer; } button:hover { border-color:var(--gold); }
+  #conn { display:flex; gap:6px; align-items:center; }
+  #conn input { flex:1; min-width:0; }
+  #dot { width:10px; height:10px; border-radius:50%; background:var(--red); flex:none; }
+  #dot.on { background:var(--green); }
+  #paused { margin-top:8px; padding:8px 10px; border:1px solid var(--red); border-radius:6px; }
+  .big { font-size:22px; font-variant-numeric:tabular-nums; }
+  .badge { font-size:11px; padding:1px 6px; border-radius:8px; background:var(--line); }
+  #hint { position:fixed; left:10px; bottom:10px; z-index:1000; color:var(--text); text-shadow:0 0 3px #000; font-size:12px; pointer-events:none; }
+  .poi { font-size:13px; line-height:22px; text-align:center; background:#16130fd0; border:1px solid #000; border-radius:50%; }
+  #filters label { display:flex; gap:6px; align-items:center; padding:2px 0; cursor:pointer; }
+  #filters .count { margin-left:auto; color:var(--dim); font-size:12px; }
+  .group-head { display:flex; justify-content:space-between; align-items:center; margin:10px 0 2px; color:var(--dim); font-size:12px; }
+  .chal { display:grid; grid-template-columns:110px 1fr 40px; gap:8px; align-items:center; margin:3px 0; }
+  .chal .bar { height:6px; }
+  .chal span:last-child, .kv span:last-child { text-align:right; font-variant-numeric:tabular-nums; }
+  #compendium summary { cursor:pointer; margin:4px 0; }
+  #compendium .kv.none { color:var(--dim); opacity:.6; }
+  .kv { display:flex; justify-content:space-between; margin:2px 0; }
+  .group-head button { padding:0 6px; font-size:11px; }
+  pre { font-size:11px; white-space:pre-wrap; color:var(--dim); }
+  @media (max-width:700px) { body { grid-template-columns:1fr; grid-template-rows:55vh auto; } #map { height:55vh; } aside { border-left:0; } }
+</style>
+</head>
+<body>
+<div id="map"></div>
+<div id="hint">Click map or icon: set waypoint · Wheel: zoom · Drag: pan</div>
+<aside>
+  <div id="conn"><span id="dot"></span><input id="host" aria-label="Plugin address"><button id="connect">Connect</button></div>
+  <div id="paused" hidden>Paused: you are in Red Dead Online. The companion works in Story Mode only.</div>
+
+  <h2>World</h2>
+  <div class="row"><span class="big" id="clock">--:--</span><span class="big" id="cash">$-</span></div>
+  <div class="row"><span id="date" class="dim">-</span><span id="mission" class="badge" hidden>On mission</span></div>
+  <div class="row"><span class="dim">Weather</span><span id="weather">-</span></div>
+
+  <h2>Arthur</h2>
+  <div id="player"></div>
+  <div class="row"><span class="dim">Bounty</span><span id="bounty">-</span></div>
+  <div class="row"><span class="dim">Position</span><span id="pos">-</span></div>
+
+  <h2>Horse <span id="riding" class="badge" hidden>riding</span></h2>
+  <div id="horse"><span class="dim">No horse</span></div>
+
+  <h2>Challenges</h2>
+  <div id="challenges"><span class="dim">-</span></div>
+
+  <h2>Stats</h2>
+  <div id="stats"><span class="dim">-</span></div>
+
+  <h2>Compendium</h2>
+  <div id="compendium">
+    <details><summary>Animals <span class="dim" id="comp-animals-sum"></span></summary><div id="comp-animals"></div></details>
+    <details><summary>Fish <span class="dim" id="comp-fish-sum"></span></summary><div id="comp-fish"></div></details>
+    <details><summary>Herbs <span class="dim" id="comp-herbs-sum"></span></summary><div id="comp-herbs"></div></details>
+    <div class="kv"><span>Horses</span><span class="dim" id="comp-horses-sum">-</span></div>
+    <div class="kv"><span>Gangs</span><span class="dim" id="comp-gangs-sum">-</span></div>
+  </div>
+
+  <h2>Map</h2>
+  <div class="row"><button id="follow">Follow: on</button><button id="clear">Clear waypoint</button><button id="trail">Clear trail</button><button id="collected">Collected: shown</button></div>
+  <div class="row"><span class="dim">Cursor</span><span id="cursor">-</span></div>
+
+  <h2>Map icons</h2>
+  <div id="filters"></div>
+
+  <details><summary class="dim">Raw state</summary><pre id="raw"></pre></details>
+</aside>
+<script src="locations.js"></script>
+<script src="compendium.js"></script>
+<script src="models.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+$("host").value = params.get("host") || location.hostname || "127.0.0.1";
+
+let ws, state = null;
+let follow = true;
+
+// --- connection -----------------------------------------------------------
+function connect() {
+  if (ws) { ws.onclose = null; ws.close(); }
+  ws = new WebSocket(`ws://${$("host").value.trim()}:8765`);
+  ws.onopen = () => { $("dot").classList.add("on"); watchNextPage(); watchObjects(); };
+  ws.onclose = () => { $("dot").classList.remove("on"); $("paused").hidden = true; setTimeout(connect, 2000); };
+  ws.onmessage = e => { try { onState(JSON.parse(e.data)); } catch {} };
+}
+$("connect").onclick = connect;
+const send = cmd => ws && ws.readyState === 1 && ws.send(JSON.stringify(cmd));
+
+// --- progress -------------------------------------------------------------
+// [group, label, stat base, permutation, format]. Found by probing the game; DIST units assumed metres.
+const STATS = [
+  ["Combat", "Kills", "KILLS", "", "n"], ["Combat", "Headshots", "HEADSHOTS", "", "n"],
+  ["Combat", "Accuracy", "WEAPON_ACCURACY", "", "pct"], ["Combat", "Furthest kill", "FURTHEST_KILL", "", "m"],
+  ["Combat", "Executions", "EXECUTIONS", "", "n"], ["Combat", "Disarms", "DISARMS", "", "n"],
+  ["Travel", "Walking", "DIST", "WALKING", "mi"], ["Travel", "Running", "DIST", "RUNNING", "mi"],
+  ["Travel", "Sprinting", "DIST", "SPRINTING", "mi"], ["Travel", "Horseback", "DIST", "MOUNT", "mi"],
+  ["Travel", "Wagon", "DIST", "WAGON", "mi"], ["Travel", "Coach", "DIST", "COACH", "mi"],
+  ["Travel", "Train", "DIST_TYPE", "TRAIN", "mi"], ["Travel", "Swimming", "DIST", "SWIMMING", "mi"],
+  ["Money & honor", "Honor", "HONOR_CURRENT", "", "n"], ["Money & honor", "Earned", "LIFETIME_MONEY_EARNED", "", "cash"],
+  ["Money & honor", "Spent", "LIFETIME_MONEY_SPENT", "", "cash"], ["Money & honor", "Highest bounty", "HIGHEST_BOUNTY", "", "cash"],
+  ["Misc", "Missions progressed", "MISSIONS_PROGRESSED", "", "n"], ["Misc", "Fish caught", "FISH_CAUGHT", "", "n"],
+  ["Misc", "Legendary fish", "LEGENDARY_FISH_CAUGHT", "", "n"], ["Misc", "Horses broken", "HORSES_BROKEN", "", "n"],
+  ["Misc", "Deaths", "DEATHS", "", "n"], ["Misc", "Baths taken", "BATHS_TAKEN", "", "n"],
+  ["Misc", "Dead Eye uses", "SPECIAL_ABILITY_ACTIVE_NUM", "", "n"], ["Misc", "Play time", "TOTAL_PLAYING_TIME", "", "ms"],
+];
+const CHALLENGES = { bandit: "Bandit", explorer: "Explorer", gambler: "Gambler", herbalist: "Herbalist", horseman: "Horseman",
+  masterHunter: "Master Hunter", sharpshooter: "Sharpshooter", survivalist: "Survivalist", weaponsExpert: "Weapons Expert" };
+const money = c => `$${(c / 100).toFixed(2)}`;
+const FORMAT = {
+  n: v => v.toLocaleString(), pct: v => `${v}%`, m: v => `${v} m`, cash: money,
+  mi: v => `${(v / 1609.34).toFixed(1)} mi`,
+  ms: v => `${Math.floor(v / 3600000)}h ${Math.floor(v / 60000) % 60}m`,
+};
+// Compendium progress lives in stats whose permutation is the item id. ~560 of them exceed the plugin's
+// 128-stat watch cap, so request them in pages (always alongside STATS) and accumulate the answers.
+const COMP_KINDS = { animals: ["KILLED", "SKINNED", "TRACKED"], fish: ["CAUGHT"], herbs: ["PICK"] };
+const COMP_PAIRS = Object.entries(COMP_KINDS).flatMap(([kind, bases]) => COMPENDIUM[kind].flatMap(([id]) => bases.map(b => [b, id])));
+const COMP_PAGE = 70;
+const COMP_KEYS = new Set(COMP_PAIRS.map(([b, id]) => `${b}|${id}`));
+const compValues = {};
+let compPage = 0, compDirty = false;
+function watchNextPage() {
+  const page = COMP_PAIRS.slice(compPage * COMP_PAGE, (compPage + 1) * COMP_PAGE);
+  compPage = (compPage + 1) % Math.ceil(COMP_PAIRS.length / COMP_PAGE);
+  send({ cmd: "watchStats", stats: [...STATS.map(([, , base, perm]) => [base, perm]), ...page] });
+}
+setInterval(watchNextPage, 1000);
+
+const LABEL = { KILLED: "killed", SKINNED: "skinned", TRACKED: "tracked", CAUGHT: "caught", PICK: "picked" };
+const DONE_LABEL = { animals: "hunted", fish: "caught", herbs: "picked" };
+let discovered = {}; // the game's own per-category discovered counts (state.compendium)
+const compDone = {};
+function renderCompendium() {
+  for (const [kind, bases] of Object.entries(COMP_KINDS)) {
+    let done = 0;
+    const rows = COMPENDIUM[kind].map(([id, name]) => {
+      const vals = bases.map(b => [b, compValues[`${b}|${id}`]]).filter(([, v]) => v != null);
+      const any = vals.some(([, v]) => v > 0);
+      if (any) done++;
+      return `<div class="kv${any ? "" : " none"}"><span>${name}</span><span>${vals.map(([b, v]) => `${v} ${LABEL[b]}`).join(" · ") || "-"}</span></div>`;
+    });
+    $(`comp-${kind}`).innerHTML = rows.join("");
+    compDone[kind] = done;
+  }
+  renderCompendiumSums();
+}
+function renderCompendiumSums() {
+  const disc = k => discovered[k] == null ? "" : `${discovered[k]} discovered · `;
+  for (const kind of Object.keys(COMP_KINDS))
+    $(`comp-${kind}-sum`).textContent = `${disc(kind)}${compDone[kind] ?? 0} / ${COMPENDIUM[kind].length} ${DONE_LABEL[kind]}`;
+  $("comp-horses-sum").textContent = discovered.horses == null ? "-" : `${discovered.horses} discovered`;
+  $("comp-gangs-sum").textContent = discovered.gangs == null ? "-" : `${discovered.gangs} / 6 discovered`;
+}
+
+function renderProgress(s) {
+  if (s.challenges) $("challenges").innerHTML = Object.entries(CHALLENGES).map(([k, name]) => {
+    const c = s.challenges[k]; if (!c) return "";
+    return `<div class="chal"><span>${name}</span><div class="bar"><i style="width:${pct(c.rank, c.max)}%;background:var(--gold)"></i></div><span>${c.rank}/${c.max}</span></div>`;
+  }).join("");
+  if (s.compendium && JSON.stringify(s.compendium) !== JSON.stringify(discovered)) { discovered = s.compendium; renderCompendiumSums(); }
+  if (!s.stats) return;
+  for (const [k, v] of Object.entries(s.stats)) if (COMP_KEYS.has(k) && compValues[k] !== v) { compValues[k] = v; compDirty = true; }
+  if (compDirty) { compDirty = false; renderCompendium(); }
+  let group = "", html = "";
+  for (const [g, label, base, perm, fmt] of STATS) {
+    if (g !== group) { html += `<div class="group-head"><span>${g}</span></div>`; group = g; }
+    const v = s.stats[perm ? `${base}|${perm}` : base];
+    html += `<div class="kv"><span>${label}</span><span>${v == null ? "-" : FORMAT[fmt](v)}</span></div>`;
+  }
+  $("stats").innerHTML = html;
+}
+
+// --- stats panel ----------------------------------------------------------
+const pct = (v, max) => max > 0 ? Math.max(0, Math.min(100, v / max * 100)) : 0;
+function stat(label, v, max, core, color) {
+  const val = v == null ? "-" : `${Math.round(v)} / ${Math.round(max)}`;
+  return `<div class="stat"><div class="row"><span>${label}</span><span>${val}${core == null ? "" : ` · core ${core}`}</span></div>
+    <div class="bar"><i style="width:${pct(v, max)}%;background:${color}"></i></div>
+    ${core == null ? "" : `<div class="bar core"><i style="width:${core}%;background:${color};opacity:.6"></i></div>`}</div>`;
+}
+const pad = n => String(n).padStart(2, "0");
+
+function onState(s) {
+  $("paused").hidden = s.type !== "paused";
+  if (s.type !== "state") return;
+  state = s;
+  const p = s.player, h = s.horse, t = s.time;
+  $("clock").textContent = `${pad(t.hour)}:${pad(t.minute)}`;
+  $("cash").textContent = money(s.cash);
+  $("bounty").textContent = p.bounty ? `${money(p.bounty)}${p.wantedLevel ? " · WANTED" : ""}` : (p.wantedLevel ? "WANTED" : "none");
+  $("date").textContent = `${t.day}.${t.month}.${t.year}`;
+  $("mission").hidden = !s.onMission;
+  const w = s.weather;
+  $("weather").textContent = w.current === w.next ? w.current : `${w.current} → ${w.next} (${Math.round(w.blend * 100)}%)`;
+  $("player").innerHTML =
+    stat("Health", p.health, p.healthMax, p.healthCore, "var(--red)") +
+    stat("Stamina", p.stamina, p.staminaMax, p.staminaCore, "var(--green)") +
+    stat("Dead Eye", p.deadEye, p.deadEyeMax, p.deadEyeCore, "var(--gold)");
+  $("pos").textContent = `${p.x.toFixed(0)}, ${p.y.toFixed(0)}, ${p.z.toFixed(0)} · ${p.heading.toFixed(0)}°`;
+  $("riding").hidden = !(h && h.riding);
+  $("horse").innerHTML = h
+    ? stat("Health", h.health, h.healthMax, h.healthCore, "var(--red)") +
+      stat("Stamina", h.stamina, h.staminaMax, h.staminaCore, "var(--green)") +
+      (h.riding ? "" : `<div class="row"><span class="dim">Distance</span><span>${Math.hypot(h.x - p.x, h.y - p.y).toFixed(0)} m</span></div>`)
+    : `<span class="dim">No horse</span>`;
+  $("raw").textContent = JSON.stringify(s, null, 1);
+  renderProgress(s);
+
+  updateMap(s);
+}
+
+// --- map ------------------------------------------------------------------
+// Rockstar Social Club tiles; world->map fit from jeanropke/RDR2CollectorsMap (assets/js/map.js).
+const toLatLng = (x, y) => [0.01552 * y - 63.6, 0.01552 * x + 111.29];
+const toWorld = ll => [(ll.lng - 111.29) / 0.01552, (ll.lat + 63.6) / 0.01552];
+
+const map = L.map("map", { crs: L.CRS.Simple, minZoom: 2, maxZoom: 8, zoomControl: false }).setView([-70, 88], 3);
+L.tileLayer("https://s.rsg.sc/sc/images/games/RDR2/map/game/{z}/{x}/{y}.jpg", {
+  noWrap: true, maxNativeZoom: 7, bounds: L.latLngBounds([-144, 0], [0, 176]),
+  attribution: "Map &copy; Rockstar Games",
+}).addTo(map);
+L.control.zoom({ position: "topleft" }).addTo(map);
+
+const trailLine = L.polyline([], { color: "#d4a446", weight: 3, opacity: 0.8 }).addTo(map);
+const horseDot = L.circleMarker([0, 0], { radius: 6, color: "#000", weight: 1, fillColor: "#a0703c", fillOpacity: 1 }).bindTooltip("Horse");
+const sentDot = L.circleMarker([0, 0], { radius: 8, color: "#000", weight: 1, fillColor: "#c0392b", fillOpacity: 1 }).bindTooltip("Companion waypoint");
+const gameDot = L.circleMarker([0, 0], { radius: 8, color: "#000", weight: 1, fillColor: "#5b8fb9", fillOpacity: 1 }).bindTooltip("Game waypoint");
+const arrow = L.marker([0, 0], { interactive: false, zIndexOffset: 1000, icon: L.divIcon({
+  className: "arrow", iconSize: [26, 26], iconAnchor: [13, 13],
+  html: '<svg width="26" height="26" viewBox="-13 -13 26 26"><path d="M0-12 8 9 0 4-8 9Z" fill="#eadfcf" stroke="#000" stroke-width="2"/></svg>',
+}) });
+
+const show = (layer, latlng) => latlng ? layer.setLatLng(latlng).addTo(map) : layer.remove();
+let first = true;
+
+function updateMap(s) {
+  const p = s.player, here = toLatLng(p.x, p.y), h = s.horse;
+  const last = trailLine.getLatLngs().at(-1);
+  if (!last || map.distance(last, here) > 0.05) trailLine.addLatLng(here); // ~3 m
+  if (trailLine.getLatLngs().length > 5000) trailLine.setLatLngs(trailLine.getLatLngs().slice(-4000));
+  show(arrow, here);
+  // RAGE heading: 0 = north, counter-clockwise (confirmed in game).
+  arrow.getElement().firstChild.style.transform = `rotate(${-p.heading}deg)`;
+  show(horseDot, h && !h.riding && toLatLng(h.x, h.y));
+  show(gameDot, s.waypoint && toLatLng(s.waypoint.x, s.waypoint.y));
+  renderNearby(s.nearby, p);
+  if (first) { map.setView(here, 6); first = false; }
+  else if (follow) map.panTo(here, { animate: true, duration: 0.2 });
+}
+
+// --- input ----------------------------------------------------------------
+function setWaypointAt(latlng) {
+  const [x, y] = toWorld(latlng);
+  show(sentDot, latlng);
+  send({ cmd: "setWaypoint", x, y });
+}
+map.on("click", e => setWaypointAt(e.latlng));
+map.on("mousemove", e => { const [x, y] = toWorld(e.latlng); $("cursor").textContent = `${x.toFixed(0)}, ${y.toFixed(0)}`; });
+map.on("dragstart", () => setFollow(false));
+function setFollow(on) { follow = on; $("follow").textContent = `Follow: ${on ? "on" : "off"}`; if (on && state) map.panTo(toLatLng(state.player.x, state.player.y)); }
+$("follow").onclick = () => setFollow(!follow);
+$("clear").onclick = () => { send({ cmd: "clearWaypoint" }); sentDot.remove(); };
+$("trail").onclick = () => trailLine.setLatLngs([]);
+
+// --- nearby: what the game has loaded around the player (plugin scans once a second) ---
+// Object models the plugin should report (watchObjects). Money props can also be shop or camp decoration.
+const OBJECT_GROUPS = {
+  live_gold: ["s_pickup_goldbar01x", "s_pickup_goldbar02x", "p_inv_treasuregoldbar01x", "p_inv_treasuregoldbar02x",
+    "p_goldstack01x", "p_inv_treasuregoldcross01x", "p_goldnugget01x", "p_goldnugget02x", "p_goldnugget03x",
+    "p_goldnugget04x", "p_goldnuggetgroup01x"],
+  live_money: ["p_moneybag01x", "p_moneybag04x", "p_moneybag05x", "p_moneybaggen02x", "p_moneystack01x",
+    "p_moneystack02x", "p_moneystack03x", "p_worm_moneystack01x", "p_coinstack01", "p_coinstack02"],
+};
+const OBJECT_KIND = Object.fromEntries(Object.entries(OBJECT_GROUPS).flatMap(([k, ms]) => ms.map(m => [m, k])));
+const objectLabel = m => /goldbar/.test(m) ? "Gold bar" : /nugget/.test(m) ? "Gold nugget" : /goldstack/.test(m) ? "Gold stack"
+  : /goldcross/.test(m) ? "Gold cross" : /moneybag/.test(m) ? "Money bag" : /coin/.test(m) ? "Coins" : "Money";
+const watchObjects = () => send({ cmd: "watchObjects", models: Object.keys(OBJECT_KIND).map(m => [m]) });
+// PED_MODELS kinds (horse/animal/fish) map onto live_<kind>.
+const LIVE = [["live_perfect", "Animals ★★★ (perfect)", "⭐"], ["live_horse", "Horses", "🐎"], ["live_animal", "Animals", "🐾"], ["live_fish", "Fish", "🐟"],
+  ["live_gold", "Gold", "🪙"], ["live_money", "Money", "💵"]].map(([key, name, icon]) => ({ group: "Nearby (live)", key, name, icon, points: [] }));
+const STATIC_KEYS = LOCATIONS.map(c => c.key);
+LOCATIONS.push(...LIVE);
+
+let lastNearby = "", lastObjects = [];
+function renderNearby(n, p) {
+  const key = JSON.stringify(n ?? null);
+  if (key === lastNearby) return;
+  lastNearby = key;
+  // A watched object that vanished while you stood next to it was picked up.
+  if (n) {
+    const objects = n.objects.filter(([m]) => OBJECT_KIND[m]);
+    for (const [m, x, y] of lastObjects)
+      if (Math.hypot(x - p.x, y - p.y) < 4 && !objects.some(o => o[0] === m && Math.hypot(o[1] - x, o[2] - y) < 0.5)) pickedUp(x, y);
+    lastObjects = objects;
+  }
+  const counts = {};
+  for (const c of LIVE) { poiLayers[c.key].clearLayers(); counts[c.key] = 0; }
+  const add = (cat, x, y, label, dead) => {
+    counts[cat]++;
+    poiLayers[cat].addLayer(L.marker(toLatLng(x, y), { icon: poiIcons[cat], opacity: dead ? 0.45 : 1 })
+      .bindTooltip(dead ? `${label} (dead)` : label).on("click", e => setWaypointAt(e.latlng)));
+  };
+  for (const [m, x, y, dead, quality] of n?.peds ?? []) {
+    const [kind, name] = PED_MODELS[m] ?? ["animal", `Unknown animal (0x${m.toString(16)})`];
+    // quality 0/1/2 = pelt stars 1/2/3; perfect animals get their own layer so they can be shown alone.
+    const stars = kind === "animal" && quality >= 0 ? " " + "★".repeat(quality + 1) + "☆".repeat(2 - quality) : "";
+    add(kind === "animal" && quality === 2 ? "live_perfect" : `live_${kind}`, x, y, name + stars, dead);
+  }
+  for (const [m, x, y] of n?.objects ?? []) if (OBJECT_KIND[m]) add(OBJECT_KIND[m], x, y, objectLabel(m));
+  for (const c of LIVE) { const el = $("filters").querySelector(`input[data-key="${c.key}"] ~ .count`); if (el) el.textContent = counts[c.key]; }
+}
+
+// --- map icons (locations.js) ---------------------------------------------
+const FILTER_KEY = "rdr2c.filters";
+const DEFAULT_ON = LOCATIONS.filter(c => c.group === "Shops" || ["live_perfect", "live_horse", "live_gold", "live_money"].includes(c.key)).map(c => c.key);
+let enabled = new Set(DEFAULT_ON);
+try {
+  // Saved as {on, known}; older saves are a plain array of the static keys. Categories added since start at their default.
+  const saved = JSON.parse(localStorage.getItem(FILTER_KEY));
+  const on = Array.isArray(saved) ? saved : saved?.on, known = new Set(Array.isArray(saved) ? STATIC_KEYS : saved?.known);
+  if (Array.isArray(on)) enabled = new Set([...on, ...DEFAULT_ON.filter(k => !known.has(k))]);
+} catch {}
+const saveFilters = () => { try { localStorage.setItem(FILTER_KEY, JSON.stringify({ on: [...enabled], known: LOCATIONS.map(c => c.key) })); } catch {} };
+
+const COLLECTED_KEY = "rdr2c.collected", staticMarkers = {};
+let collected = new Set(), hideCollected = false;
+try { collected = new Set(JSON.parse(localStorage.getItem(COLLECTED_KEY)) ?? []); hideCollected = !!localStorage.getItem(COLLECTED_KEY + ".hide"); } catch {}
+
+const poiLayers = {}, poiIcons = {};
+for (const c of LOCATIONS) {
+  const icon = poiIcons[c.key] = L.divIcon({ className: "poi", html: c.icon, iconSize: [24, 24] });
+  poiLayers[c.key] = L.layerGroup();
+  for (const [lat, lng, name] of c.points) {
+    const id = `${c.key}:${lat},${lng}`, m = L.marker([lat, lng], { icon }).bindTooltip(name)
+      .on("click", () => setWaypointAt(L.latLng(lat, lng))).on("contextmenu", () => setCollected(id, !collected.has(id)));
+    staticMarkers[id] = { m, key: c.key, name, lat, lng };
+    poiLayers[c.key].addLayer(m);
+    if (collected.has(id)) setCollected(id, true);
+  }
+  if (enabled.has(c.key)) poiLayers[c.key].addTo(map);
+}
+
+// --- collected: right-click a marker to tick it off. Treasure ticks itself when the plugin sees you pick up
+// gold or money next to it. Saved in this browser only.
+function setCollected(id, on) {
+  on ? collected.add(id) : collected.delete(id);
+  try { localStorage.setItem(COLLECTED_KEY, JSON.stringify([...collected])); } catch {}
+  const { m, key, name } = staticMarkers[id];
+  m.setOpacity(on ? 0.3 : 1).setTooltipContent(on ? `${name} ✓` : name);
+  if (on && hideCollected) poiLayers[key].removeLayer(m); else poiLayers[key].addLayer(m);
+}
+function pickedUp(x, y) {
+  const [lat, lng] = toLatLng(x, y);
+  let best, bestD = 30 * 0.01552; // nearest treasure within 30 m: its coordinates are approximate
+  for (const [id, s] of Object.entries(staticMarkers)) {
+    const d = Math.hypot(s.lat - lat, s.lng - lng);
+    if (s.key === "treasure" && d < bestD) [best, bestD] = [id, d];
+  }
+  if (best && !collected.has(best)) setCollected(best, true);
+}
+function setHideCollected(on) {
+  hideCollected = on;
+  $("collected").textContent = `Collected: ${on ? "hidden" : "shown"}`;
+  try { localStorage.setItem(COLLECTED_KEY + ".hide", on ? "1" : ""); } catch {}
+  for (const id of collected) if (staticMarkers[id]) setCollected(id, true);
+}
+$("collected").onclick = () => setHideCollected(!hideCollected);
+setHideCollected(hideCollected);
+function setFilter(key, on) {
+  if (on) { enabled.add(key); poiLayers[key].addTo(map); } else { enabled.delete(key); poiLayers[key].remove(); }
+}
+
+const groups = [...new Set(LOCATIONS.map(c => c.group))];
+$("filters").innerHTML = groups.map(g =>
+  `<div class="group-head"><span>${g}</span><span><button data-group="${g}" data-on="1">all</button> <button data-group="${g}" data-on="">none</button></span></div>` +
+  LOCATIONS.filter(c => c.group === g).map(c =>
+    `<label><input type="checkbox" data-key="${c.key}" data-group="${g}"${enabled.has(c.key) ? " checked" : ""}> ${c.icon} ${c.name} <span class="count">${c.points.length}</span></label>`).join("")
+).join("");
+$("filters").onchange = e => { setFilter(e.target.dataset.key, e.target.checked); saveFilters(); };
+$("filters").onclick = e => {
+  if (e.target.tagName !== "BUTTON") return;
+  for (const box of $("filters").querySelectorAll(`input[data-group="${e.target.dataset.group}"]`)) {
+    box.checked = !!e.target.dataset.on;
+    setFilter(box.dataset.key, box.checked);
+  }
+  saveFilters();
+};
+
+connect();
+</script>
+</body>
+</html>

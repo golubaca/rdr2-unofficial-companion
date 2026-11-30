@@ -1,0 +1,11 @@
+[package]
+name = "rdr2_companion"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+serde_json = "1"
