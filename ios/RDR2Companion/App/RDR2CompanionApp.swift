@@ -69,24 +69,36 @@ struct MainTabs: View {
     }
 
     var body: some View {
+        // tabItem/tag instead of Tab(...), which needs iOS 18.
         TabView(selection: $tab) {
-            Tab("Map", systemImage: "map.fill", value: AppTab.map) {
-                MapScreen(onOpenCharacter: { tab = .character })
-            }
-            Tab("Arthur", systemImage: "person.fill", value: AppTab.character) {
-                CharacterScreen()
-            }
-            Tab("Journal", systemImage: "book.closed.fill", value: AppTab.journal) {
-                JournalScreen()
-            }
-            Tab("Animals", systemImage: "pawprint.fill", value: AppTab.codex) {
-                CodexScreen()
-            }
-            Tab("Crafting", systemImage: "hammer.fill", value: AppTab.crafting) {
-                CraftingScreen()
-            }
+            MapScreen(onOpenCharacter: { tab = .character })
+                .tabItem { Label("Map", systemImage: "map.fill") }
+                .tag(AppTab.map)
+            CharacterScreen()
+                .tabItem { Label("Arthur", systemImage: "person.fill") }
+                .tag(AppTab.character)
+            JournalScreen()
+                .tabItem { Label("Journal", systemImage: "book.closed.fill") }
+                .tag(AppTab.journal)
+            CodexScreen()
+                .tabItem { Label("Animals", systemImage: "pawprint.fill") }
+                .tag(AppTab.codex)
+            CraftingScreen()
+                .tabItem { Label("Crafting", systemImage: "hammer.fill") }
+                .tag(AppTab.crafting)
         }
-        .tabBarMinimizeBehavior(.onScrollDown)
+        .minimizesTabBarOnScroll()
         .tint(Theme.gold)
+    }
+}
+
+private extension View {
+    /// The tab bar shrinks on scroll from iOS 26; older versions keep a fixed tab bar.
+    @ViewBuilder func minimizesTabBarOnScroll() -> some View {
+        if #available(iOS 26, *) {
+            tabBarMinimizeBehavior(.onScrollDown)
+        } else {
+            self
+        }
     }
 }

@@ -3,7 +3,7 @@
 Native iOS and Android companions for **Red Dead Redemption 2** Story Mode on PC.
 
 - `plugin/` — the `.asi` mod, written in Rust. It reads game state about 5 times a second and serves it as JSON over a WebSocket on your LAN.
-- `ios/` — the native SwiftUI app (iOS 27). The original companion: live map, vitals, journal, codex, and waypoints.
+- `ios/` — the native SwiftUI app (iOS 17+). The original companion: live map, vitals, journal, codex, and waypoints.
 - `android/` — the native Kotlin + Jetpack Compose client. It speaks the same protocol and mirrors the five iOS tabs.
 - `web/` — the browser dashboard, kept as a protocol test bench.
 
@@ -53,7 +53,7 @@ There's no password, so anyone on your network can see your game state and set w
 
 <p align="center"><em>Live map · condition rings · journal · codex · waypoints</em></p>
 
-**Requirements:** Xcode 27, iOS 27 on the phone, macOS 27, and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`). The app is built for iPhone.
+**Requirements:** Xcode 27 on macOS 27, an iPhone on iOS 17 or later, and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`). The app is built for iPhone.
 
 ### Run it
 
@@ -63,7 +63,7 @@ xcodegen generate
 open RDR2Companion.xcodeproj
 ```
 
-Select the `RDR2Companion` scheme, choose your iPhone (or an iOS 27 simulator), and press Run. If Xcode asks for a development team, pick yours; the bundle id is `dev.golubaca.rdr2companion`.
+Select the `RDR2Companion` scheme, choose your iPhone (or an iOS simulator), and press Run. If Xcode asks for a development team, pick yours; the bundle id is `dev.golubaca.rdr2companion`.
 
 From the command line, simulator builds need no signing:
 
@@ -311,7 +311,7 @@ The iOS map uses Rockstar's map tiles (`https://s.rsg.sc/sc/images/games/RDR2/ma
 - No mission name. The game exposes only "on a mission: yes/no" (`GET_MISSION_FLAG`) through natives.
 - No authentication. Anyone on your LAN can read the state and set waypoints. Don't port-forward 8765.
 - Story Mode only. In Red Dead Online (`NETWORK_IS_GAME_IN_PROGRESS`) the plugin sends only a paused notice instead of the state, ignores commands, and logs "online session: plugin paused". The dashboard and both apps show the notice. It resumes when you return to Story Mode.
-- The iOS app is iPhone-only for now, iOS 27+. Both apps need the map tiles to be reachable the first time an area is viewed. Everything else works offline.
+- The iOS app is iPhone-only for now, iOS 17+. Both apps need the map tiles to be reachable the first time an area is viewed. Everything else works offline.
 
 ## License
 
