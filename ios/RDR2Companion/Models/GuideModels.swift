@@ -181,19 +181,32 @@ struct MaterialNeed: Decodable, Identifiable, Sendable {
 // MARK: - Lookup
 
 enum GuideData {
-    static let animals: GuideAnimalsFile = load("guide_animals")
-    static let crafting: GuideCraftingFile = load("guide_crafting")
-    static let horses: [HorseGuide] = load("guide_horses")
+    /// One load of the guide files. DataFiles swaps in a new one when it downloads changes.
+    struct Loaded {
+        let animals: GuideAnimalsFile
+        let crafting: GuideCraftingFile
+        let horses: [HorseGuide]
+        let groupsByID: [String: AnimalGuide]
+        let fishByEntry: [String: FishGuide]
+        let plantsByEntry: [String: PlantGuide]
 
-    static let groupsByID: [String: AnimalGuide] = Dictionary(
-        uniqueKeysWithValues: animals.groups.map { ($0.id, $0) }
-    )
-    static let fishByEntry: [String: FishGuide] = Dictionary(
-        uniqueKeysWithValues: animals.fish.map { ($0.compendiumId, $0) }
-    )
-    static let plantsByEntry: [String: PlantGuide] = Dictionary(
-        uniqueKeysWithValues: animals.plants.map { ($0.compendiumId, $0) }
-    )
+        init() {
+            animals = GuideData.load("guide_animals")
+            crafting = GuideData.load("guide_crafting")
+            horses = GuideData.load("guide_horses")
+            groupsByID = Dictionary(uniqueKeysWithValues: animals.groups.map { ($0.id, $0) })
+            fishByEntry = Dictionary(uniqueKeysWithValues: animals.fish.map { ($0.compendiumId, $0) })
+            plantsByEntry = Dictionary(uniqueKeysWithValues: animals.plants.map { ($0.compendiumId, $0) })
+        }
+    }
+
+    private static var loaded: Loaded { DataFiles.shared.guideData }
+    static var animals: GuideAnimalsFile { loaded.animals }
+    static var crafting: GuideCraftingFile { loaded.crafting }
+    static var horses: [HorseGuide] { loaded.horses }
+    static var groupsByID: [String: AnimalGuide] { loaded.groupsByID }
+    static var fishByEntry: [String: FishGuide] { loaded.fishByEntry }
+    static var plantsByEntry: [String: PlantGuide] { loaded.plantsByEntry }
 
     static func group(for compendiumID: String) -> AnimalGuide? {
         guard let groupID = animals.compendiumToGroup[compendiumID] else { return nil }
@@ -283,9 +296,7 @@ enum GuideData {
     }
 
     private static func load<T: Decodable>(_ resource: String) -> T {
-        guard let url = Bundle.main.url(forResource: resource, withExtension: "json"),
-              let data = try? Data(contentsOf: url),
-              let value = try? JSONDecoder().decode(T.self, from: data) else {
+        guard let value = DataFiles.decode(T.self, "\(resource).json") else {
             fatalError("Missing or invalid guide resource \(resource).json")
         }
         return value

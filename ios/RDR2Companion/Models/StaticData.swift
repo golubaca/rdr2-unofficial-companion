@@ -141,25 +141,44 @@ struct PedModel: Sendable {
 // MARK: - Baked resources
 
 enum StaticData {
-    static let categories: [MapCategory] = loadCategories()
-    static let compendium: [CompendiumCategory] = loadCompendium()
-    static let compendiumPairs: [CompendiumPair] = compendium.flatMap { category in
-        let bases: [String] = switch category.key {
-        case "animals": ["KILLED", "SKINNED", "TRACKED"]
-        case "fish": ["CAUGHT"]
-        case "herbs": ["PICK"]
-        default: []
-        }
-        return category.entries.flatMap { entry in
-            bases.map { CompendiumPair(base: $0, entryID: entry.id, category: category.key) }
+    /// One load of the data files. DataFiles swaps in a new one when it downloads changes.
+    struct Loaded {
+        let categories: [MapCategory]
+        let compendium: [CompendiumCategory]
+        let compendiumPairs: [CompendiumPair]
+        let compendiumKeys: Set<String>
+        let pedModels: [UInt32: PedModel]
+        let defaultLayerKeys: Set<String>
+
+        init() {
+            categories = StaticData.loadCategories()
+            compendium = StaticData.loadCompendium()
+            compendiumPairs = compendium.flatMap { category in
+                let bases: [String] = switch category.key {
+                case "animals": ["KILLED", "SKINNED", "TRACKED"]
+                case "fish": ["CAUGHT"]
+                case "herbs": ["PICK"]
+                default: []
+                }
+                return category.entries.flatMap { entry in
+                    bases.map { CompendiumPair(base: $0, entryID: entry.id, category: category.key) }
+                }
+            }
+            compendiumKeys = Set(compendiumPairs.map(\.key))
+            pedModels = StaticData.loadPedModels()
+            var keys = Set(categories.filter { $0.group == "Shops" }.map(\.key))
+            keys.formUnion(["live_perfect", "live_horse", "live_gold", "live_money"])
+            defaultLayerKeys = keys
         }
     }
-    static let pedModels: [UInt32: PedModel] = loadPedModels()
-    static let defaultLayerKeys: Set<String> = {
-        var keys = Set(categories.filter { $0.group == "Shops" }.map(\.key))
-        keys.formUnion(["live_perfect", "live_horse", "live_gold", "live_money"])
-        return keys
-    }()
+
+    private static var loaded: Loaded { DataFiles.shared.staticData }
+    static var categories: [MapCategory] { loaded.categories }
+    static var compendium: [CompendiumCategory] { loaded.compendium }
+    static var compendiumPairs: [CompendiumPair] { loaded.compendiumPairs }
+    static var compendiumKeys: Set<String> { loaded.compendiumKeys }
+    static var pedModels: [UInt32: PedModel] { loaded.pedModels }
+    static var defaultLayerKeys: Set<String> { loaded.defaultLayerKeys }
 
     static let liveObjectModels: [String] = [
         "s_pickup_goldbar01x", "s_pickup_goldbar02x", "p_inv_treasuregoldbar01x", "p_inv_treasuregoldbar02x",
@@ -194,9 +213,7 @@ enum StaticData {
     // MARK: Loading
 
     private static func decode<T: Decodable>(_ type: T.Type, from resource: String) -> T? {
-        guard let url = Bundle.main.url(forResource: resource, withExtension: "json"),
-              let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode(T.self, from: data)
+        DataFiles.decode(T.self, "\(resource).json")
     }
 
     private static func loadCategories() -> [MapCategory] {

@@ -1,6 +1,8 @@
 package dev.golubaca.rdr2companion.data
 
-import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 
@@ -186,7 +188,7 @@ data class MaterialNeed(
     val need: Int,
 )
 
-class GuideData(private val context: Context) {
+class GuideData(private val files: DataFiles) {
     private val json = Json {
         ignoreUnknownKeys = true
         isLenient = true
@@ -194,32 +196,28 @@ class GuideData(private val context: Context) {
         coerceInputValues = true
     }
 
-    private fun asset(name: String): String =
-        context.assets.open(name).bufferedReader().use { it.readText() }
-
-    val animals: GuideAnimalsFile by lazy {
-        json.decodeFromString<GuideAnimalsFile>(asset("guide_animals.json"))
+    /** One load of the guide files. [reload] swaps in a new one; Compose redraws whatever read the old one. */
+    private inner class Loaded {
+        val animals: GuideAnimalsFile by lazy { json.decodeFromString<GuideAnimalsFile>(files.read("guide_animals.json")) }
+        val crafting: GuideCraftingFile by lazy { json.decodeFromString<GuideCraftingFile>(files.read("guide_crafting.json")) }
+        val horses: List<HorseGuide> by lazy { json.decodeFromString<List<HorseGuide>>(files.read("guide_horses.json")) }
+        val groupsByID: Map<String, AnimalGuide> by lazy { animals.groups.associateBy { it.id } }
+        val fishByEntry: Map<String, FishGuide> by lazy { animals.fish.associateBy { it.compendiumId } }
+        val plantsByEntry: Map<String, PlantGuide> by lazy { animals.plants.associateBy { it.compendiumId } }
     }
 
-    val crafting: GuideCraftingFile by lazy {
-        json.decodeFromString<GuideCraftingFile>(asset("guide_crafting.json"))
+    private var loaded by mutableStateOf(Loaded())
+
+    fun reload() {
+        loaded = Loaded()
     }
 
-    val horses: List<HorseGuide> by lazy {
-        json.decodeFromString<List<HorseGuide>>(asset("guide_horses.json"))
-    }
-
-    val groupsByID: Map<String, AnimalGuide> by lazy {
-        animals.groups.associateBy { it.id }
-    }
-
-    val fishByEntry: Map<String, FishGuide> by lazy {
-        animals.fish.associateBy { it.compendiumId }
-    }
-
-    val plantsByEntry: Map<String, PlantGuide> by lazy {
-        animals.plants.associateBy { it.compendiumId }
-    }
+    val animals: GuideAnimalsFile get() = loaded.animals
+    val crafting: GuideCraftingFile get() = loaded.crafting
+    val horses: List<HorseGuide> get() = loaded.horses
+    val groupsByID: Map<String, AnimalGuide> get() = loaded.groupsByID
+    val fishByEntry: Map<String, FishGuide> get() = loaded.fishByEntry
+    val plantsByEntry: Map<String, PlantGuide> get() = loaded.plantsByEntry
 
     fun group(forCompendiumID: String): AnimalGuide? =
         animals.compendiumToGroup[forCompendiumID]?.let { groupsByID[it] }

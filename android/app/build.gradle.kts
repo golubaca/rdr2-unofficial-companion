@@ -32,6 +32,9 @@ android {
         buildTypes.getByName("release").signingConfig = signingConfigs.getByName("release")
     }
 
+    // Bundled game data: data/v1 at the repo root, shared with iOS and published to GitHub Pages.
+    sourceSets.getByName("main").assets.srcDir(rootProject.file("../data/v1"))
+
     buildFeatures {
         compose = true
         buildConfig = true

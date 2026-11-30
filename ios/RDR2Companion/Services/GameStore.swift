@@ -95,7 +95,6 @@ final class GameStore {
     @ObservationIgnored private var decoder = JSONDecoder()
 
     @ObservationIgnored private let defaults = UserDefaults.standard
-    @ObservationIgnored private let compKeySet: Set<String>
 
     nonisolated static let port = 8765
     /// The plugin protocol this app speaks. Raise it together with the plugin's PROTOCOL.
@@ -125,7 +124,6 @@ final class GameStore {
         }
         speciesFilter = Set(defaults.stringArray(forKey: "speciesFilter") ?? [])
         connectionLog = defaults.stringArray(forKey: "connectionLog") ?? []
-        compKeySet = Set(StaticData.compendiumPairs.map(\.key))
     }
 
     // MARK: Derived
@@ -651,7 +649,7 @@ final class GameStore {
 
     private func mergeCompendiumStats(_ state: WorldState) {
         guard let stats = state.stats else { return }
-        for (key, loose) in stats where compKeySet.contains(key) {
+        for (key, loose) in stats where StaticData.compendiumKeys.contains(key) {
             compSeenKeys.insert(key)
             if let value = loose.value {
                 compStats[key] = value

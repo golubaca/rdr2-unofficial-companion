@@ -1,6 +1,8 @@
 package dev.golubaca.rdr2companion.data
 
-import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -77,7 +79,7 @@ data class PedModel(
     val name: String,
 )
 
-class StaticData(private val context: Context) {
+class StaticData(private val files: DataFiles) {
     private val json = Json {
         ignoreUnknownKeys = true
         isLenient = true
@@ -85,37 +87,45 @@ class StaticData(private val context: Context) {
         coerceInputValues = true
     }
 
-    private fun asset(name: String): String =
-        context.assets.open(name).bufferedReader().use { it.readText() }
-
-    val categories: List<MapCategory> by lazy { loadCategories() }
-
-    val compendium: List<CompendiumCategory> by lazy { loadCompendium() }
-
-    val compendiumPairs: List<CompendiumPair> by lazy {
-        compendium.flatMap { category ->
-            val bases = when (category.key) {
-                "animals" -> listOf("KILLED", "SKINNED", "TRACKED")
-                "fish" -> listOf("CAUGHT")
-                "herbs" -> listOf("PICK")
-                else -> emptyList()
+    /** One load of the data files. [reload] swaps in a new one; Compose redraws whatever read the old one. */
+    private inner class Loaded {
+        val categories: List<MapCategory> by lazy { loadCategories() }
+        val compendium: List<CompendiumCategory> by lazy { loadCompendium() }
+        val compendiumPairs: List<CompendiumPair> by lazy {
+            compendium.flatMap { category ->
+                val bases = when (category.key) {
+                    "animals" -> listOf("KILLED", "SKINNED", "TRACKED")
+                    "fish" -> listOf("CAUGHT")
+                    "herbs" -> listOf("PICK")
+                    else -> emptyList()
+                }
+                category.entries.flatMap { entry -> bases.map { base -> CompendiumPair(base, entry.id, category.key) } }
             }
-            category.entries.flatMap { entry -> bases.map { base -> CompendiumPair(base, entry.id, category.key) } }
+        }
+        val compendiumKeys: Set<String> by lazy { compendiumPairs.map { it.key }.toSet() }
+        val pedModels: Map<Long, PedModel> by lazy { loadPedModels() }
+        val defaultLayerKeys: Set<String> by lazy {
+            categories.filter { it.group == "Shops" }.map { it.key }.toSet() + setOf(
+                LiveKind.PERFECT.key,
+                LiveKind.HORSE.key,
+                LiveKind.GOLD.key,
+                LiveKind.MONEY.key,
+            )
         }
     }
 
-    val pedModels: Map<Long, PedModel> by lazy { loadPedModels() }
+    private var loaded by mutableStateOf(Loaded())
 
-    val defaultLayerKeys: Set<String> by lazy {
-        val keys = categories.filter { it.group == "Shops" }.map { it.key }.toMutableSet()
-        keys += setOf(
-            LiveKind.PERFECT.key,
-            LiveKind.HORSE.key,
-            LiveKind.GOLD.key,
-            LiveKind.MONEY.key,
-        )
-        keys
+    fun reload() {
+        loaded = Loaded()
     }
+
+    val categories: List<MapCategory> get() = loaded.categories
+    val compendium: List<CompendiumCategory> get() = loaded.compendium
+    val compendiumPairs: List<CompendiumPair> get() = loaded.compendiumPairs
+    val compendiumKeys: Set<String> get() = loaded.compendiumKeys
+    val pedModels: Map<Long, PedModel> get() = loaded.pedModels
+    val defaultLayerKeys: Set<String> get() = loaded.defaultLayerKeys
 
     val liveObjectModels: List<String> = listOf(
         "s_pickup_goldbar01x", "s_pickup_goldbar02x", "p_inv_treasuregoldbar01x", "p_inv_treasuregoldbar02x",
@@ -154,7 +164,7 @@ class StaticData(private val context: Context) {
 
     private fun loadCategories(): List<MapCategory> {
         val raw = runCatching {
-            json.decodeFromString<List<RawCategory>>(asset("locations.json"))
+            json.decodeFromString<List<RawCategory>>(files.read("locations.json"))
         }.getOrDefault(emptyList())
         return raw.map { category ->
             val points = category.points.mapIndexedNotNull { index, row ->
@@ -175,7 +185,7 @@ class StaticData(private val context: Context) {
 
     private fun loadCompendium(): List<CompendiumCategory> {
         val raw = runCatching {
-            json.decodeFromString<Map<String, List<List<String>>>>(asset("compendium.json"))
+            json.decodeFromString<Map<String, List<List<String>>>>(files.read("compendium.json"))
         }.getOrDefault(emptyMap())
         return listOf("animals", "fish", "herbs").mapNotNull { key ->
             val rows = raw[key] ?: return@mapNotNull null
@@ -189,7 +199,7 @@ class StaticData(private val context: Context) {
 
     private fun loadPedModels(): Map<Long, PedModel> {
         val raw = runCatching {
-            json.decodeFromString<Map<String, List<String>>>(asset("ped_models.json"))
+            json.decodeFromString<Map<String, List<String>>>(files.read("ped_models.json"))
         }.getOrDefault(emptyMap())
         return buildMap {
             for ((hash, value) in raw) {

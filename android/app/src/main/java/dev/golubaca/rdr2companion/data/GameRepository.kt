@@ -129,8 +129,7 @@ class GameRepository(
     val keepAwake = preferences.keepAwake
     val speciesFilter = preferences.speciesFilter
 
-    private val compKeySet = staticData.compendiumPairs.map { it.key }.toSet()
-    private val compendiumPages = maxOf(1, ceil(staticData.compendiumPairs.size / MAX_COMPENDIUM_PAGE.toDouble()).toInt())
+    private val compendiumPages: Int get() = maxOf(1, ceil(staticData.compendiumPairs.size / MAX_COMPENDIUM_PAGE.toDouble()).toInt())
 
     @Volatile private var generation = 0
     @Volatile private var webSocket: WebSocket? = null
@@ -438,7 +437,7 @@ class GameRepository(
         val nextValues = _compStats.value.toMutableMap()
         val nextSeen = _compSeenKeys.value.toMutableSet()
         for ((key, element) in stats) {
-            if (key !in compKeySet) continue
+            if (key !in staticData.compendiumKeys) continue
             nextSeen += key
             (element as? JsonPrimitive)?.doubleOrNull?.let { nextValues[key] = it }
         }

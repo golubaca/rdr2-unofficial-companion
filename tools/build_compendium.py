@@ -27,7 +27,7 @@ FISH = {
 ANIMAL_NAMES = {
     "gator": "Alligator",
     "gator_bull": "Bull Alligator",
-    "turtle_snap": "Snapping Turtle",
+    "turtle_snap": "Alligator Snapping Turtle",
     "turtle_sea": "Sea Turtle",
     "armadillo": "Nine-Banded Armadillo",
     "badger": "American Badger",

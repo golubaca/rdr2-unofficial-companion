@@ -23,6 +23,10 @@ targets:
     platform: iOS
     sources:
       - path: RDR2Companion
+      # Bundled game data, shared with Android and published to GitHub Pages (see DataFiles.swift).
+      - path: ../data/v1
+        name: Data
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.golubaca.rdr2companion

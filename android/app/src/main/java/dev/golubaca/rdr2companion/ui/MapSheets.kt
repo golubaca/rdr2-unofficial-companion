@@ -359,7 +359,7 @@ fun SpeciesFilterSheet(container: AppContainer, onDismiss: () -> Unit) {
     val selected by game.speciesFilter.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
 
-    val allSpecies = remember(game.staticData) {
+    val allSpecies = remember(game.staticData.pedModels) {
         game.staticData.pedModels.values
             .filter { it.kind == LiveKind.ANIMAL || it.kind == LiveKind.FISH || it.kind == LiveKind.HORSE }
             .associate { it.name to it.kind }

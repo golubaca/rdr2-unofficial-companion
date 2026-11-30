@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bake web/locations.js, compendium.js and models.js into the iOS and Android JSON resources.
+"""Bake web/locations.js, compendium.js and models.js into data/v1, which both apps bundle and GitHub Pages serves.
 
 Locations stay in the same source order as the dashboard. Their Leaflet lat/lng are
 converted back to game-world x/y so the app never needs the dashboard's projection:
@@ -16,8 +16,7 @@ import re
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
-OUT = ROOT / "ios" / "RDR2Companion" / "Resources"
-ANDROID_OUT = ROOT / "android" / "app" / "src" / "main" / "assets"
+OUT = ROOT / "data" / "v1"
 
 
 def literal(name: str, source: str):
@@ -36,7 +35,6 @@ def to_world(lat: float, lng: float) -> tuple[float, float]:
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    ANDROID_OUT.mkdir(parents=True, exist_ok=True)
 
     locations = literal("LOCATIONS", (WEB / "locations.js").read_text(encoding="utf-8"))
     baked = []
@@ -53,18 +51,15 @@ def main() -> None:
             "points": points,
         })
     locations_json = json.dumps(baked, separators=(",", ":")) + "\n"
-    (OUT / "locations.json").write_text(locations_json, encoding="utf-8")
-    (ANDROID_OUT / "locations.json").write_text(locations_json, encoding="utf-8")
+    (OUT / "locations.json").write_text(locations_json, encoding="utf-8", newline="\n")
 
     compendium = literal("COMPENDIUM", (WEB / "compendium.js").read_text(encoding="utf-8"))
     compendium_json = json.dumps(compendium, separators=(",", ":")) + "\n"
-    (OUT / "compendium.json").write_text(compendium_json, encoding="utf-8")
-    (ANDROID_OUT / "compendium.json").write_text(compendium_json, encoding="utf-8")
+    (OUT / "compendium.json").write_text(compendium_json, encoding="utf-8", newline="\n")
 
     models = literal("PED_MODELS", (WEB / "models.js").read_text(encoding="utf-8"))
     models_json = json.dumps(models, separators=(",", ":")) + "\n"
-    (OUT / "ped_models.json").write_text(models_json, encoding="utf-8")
-    (ANDROID_OUT / "ped_models.json").write_text(models_json, encoding="utf-8")
+    (OUT / "ped_models.json").write_text(models_json, encoding="utf-8", newline="\n")
 
     points = sum(len(c["points"]) for c in baked)
     entries = sum(len(v) for v in compendium.values())

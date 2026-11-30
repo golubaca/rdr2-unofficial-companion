@@ -145,10 +145,15 @@ xcrun devicectl device process launch --device <UDID> \
 
 The variable is compiled out of Release builds.
 
-### Regenerating resources
+### Game data
 
-- `python3 tools/build_app_data.py` bakes `web/locations.js`, `web/compendium.js`, and `web/models.js` into the iOS and Android JSON resources. Run it after updating any of those.
-- `node tools/build_guide_data.mjs` rebuilds the animal field guide and crafting database from RDR2 Field Ledger (MIT) and the naturalist almanac. It needs network access.
+Both apps read their game data (compendium, field guide, crafting, horses, map locations, animal models) from the JSON files in `data/v1/`. The apps bundle a copy, and the `Publish data` workflow serves the folder on GitHub Pages at `https://golubaca.github.io/rdr2-unofficial-companion/data/v1/`. When an app opens (at most once an hour), it fetches `manifest.json`, downloads only the files whose SHA-256 changed, and swaps them in while the app is open. So **a data fix reaches players when it's pushed to `main`, without an app release.** If a download fails, the app keeps the data it has. An app update drops the downloaded copies and starts from its own bundled data.
+
+Data changes that older apps can't read (a renamed or retyped field) go in a new `data/v2/` folder with an app release that reads it. Old apps keep reading `v1`. Adding a field is fine in `v1`.
+
+- `python3 tools/build_app_data.py` bakes `web/locations.js`, `web/compendium.js`, and `web/models.js` into `data/v1/`. Run it after updating any of those.
+- `node tools/build_guide_data.mjs` rebuilds the animal field guide and crafting database in `data/v1/` from RDR2 Field Ledger (MIT) and the naturalist almanac. It needs network access. Fixes for species the source files under the wrong animal go in its `OWN_GROUP` table.
+- `tools/build_manifest.py` writes the manifest; the workflow runs it, so there's no need to commit one.
 - `swift tools/make_icon.swift` redraws the 1024 px app icon.
 
 The app fetches map tiles from `s.rsg.sc` and needs internet the first time an
@@ -158,7 +163,7 @@ successful connection so the overview survives offline.
 
 ## Android app
 
-The Android client lives in `android/` and uses Kotlin, Jetpack Compose, OkHttp WebSockets, and the same generated JSON assets as the iOS app. It targets Android 26+ and compiles against SDK 36. The Gradle wrapper is committed, so only JDK 17 and the Android SDK are required.
+The Android client lives in `android/` and uses Kotlin, Jetpack Compose, OkHttp WebSockets, and the same `data/v1` JSON as the iOS app. It targets Android 26+ and compiles against SDK 36. The Gradle wrapper is committed, so only JDK 17 and the Android SDK are required.
 
 ```bash
 cd android
@@ -174,8 +179,6 @@ Install `android/app/build/outputs/apk/debug/app-debug.apk` on a device or emula
 - The app reconnects when it returns to the foreground; Android can suspend the socket in the background.
 
 The Android client uses the same `watchStats`/`watchObjects` paging as the iOS app. It includes the map, character, journal, codex, crafting guide, local checklist, species filter, and connection settings. Map marker glyphs and labels are still being aligned with the iOS visual treatment.
-
-`tools/build_app_data.py` and `tools/build_guide_data.mjs` write both the iOS `Resources` and `android/app/src/main/assets` copies. Keep those generated files out of manual edits.
 
 ## Plugin build and install (Windows)
 
@@ -332,6 +335,10 @@ The iOS map uses Rockstar's map tiles (`https://s.rsg.sc/sc/images/games/RDR2/ma
 - No authentication. Anyone on your LAN can read the state and set waypoints. Don't port-forward 8765.
 - Story Mode only. In Red Dead Online (`NETWORK_IS_GAME_IN_PROGRESS`) the plugin sends only a paused notice instead of the state, ignores commands, and logs "online session: plugin paused". The dashboard and both apps show the notice. It resumes when you return to Story Mode.
 - The iOS app is iPhone-only for now, iOS 17+. Both apps need the map tiles to be reachable the first time an area is viewed. Everything else works offline.
+
+## Contributing
+
+Fixes are welcome, especially to the game data (missing or misnamed animals, wrong guide pages, misplaced markers). Fork the repo, make the change and open a pull request into `dev`. [CONTRIBUTING.md](CONTRIBUTING.md) explains where each piece of data comes from and how to regenerate it.
 
 ## License
 
