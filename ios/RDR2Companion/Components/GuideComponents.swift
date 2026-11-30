@@ -9,36 +9,42 @@ struct RemotePhoto: View {
     var fallbackTitle: String? = nil
 
     var body: some View {
-        ZStack {
-            LinearGradient(
-                colors: [Color(hex: 0x383025), Theme.ink],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
+        // A plain scaledToFill image reports its filled width as its layout
+        // width. A wide photo therefore stretches the whole sheet past the
+        // screen edge. Pin the image (and the stack) to the container.
+        GeometryReader { proxy in
+            ZStack {
+                LinearGradient(
+                    colors: [Color(hex: 0x383025), Theme.ink],
+                    startPoint: .topLeading,
+                    endPoint: .bottomTrailing
+                )
 
-            if let urlString, let url = URL(string: urlString) {
-                AsyncImage(url: url, transaction: Transaction(animation: .easeOut(duration: 0.25))) { phase in
-                    switch phase {
-                    case .success(let image):
-                        image
-                            .resizable()
-                            .scaledToFill()
-                    case .failure:
-                        fallback
-                    case .empty:
-                        ProgressView()
-                            .tint(Theme.gold)
-                    @unknown default:
-                        fallback
+                if let urlString, let url = URL(string: urlString) {
+                    AsyncImage(url: url, transaction: Transaction(animation: .easeOut(duration: 0.25))) { phase in
+                        switch phase {
+                        case .success(let image):
+                            image
+                                .resizable()
+                                .scaledToFill()
+                                .frame(width: proxy.size.width, height: proxy.size.height)
+                        case .failure:
+                            fallback
+                        case .empty:
+                            ProgressView()
+                                .tint(Theme.gold)
+                        @unknown default:
+                            fallback
+                        }
                     }
+                } else {
+                    fallback
                 }
-            } else {
-                fallback
             }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+            .clipped()
         }
         .frame(height: height)
-        .frame(maxWidth: .infinity)
-        .clipped()
     }
 
     private var fallback: some View {
