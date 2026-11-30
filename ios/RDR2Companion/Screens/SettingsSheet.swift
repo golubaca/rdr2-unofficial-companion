@@ -427,6 +427,7 @@ struct SettingsSheet: View {
     private var aboutCard: some View {
         DetailCard(title: "About") {
             LedgerRow(label: "RDR2 Companion", value: version, leader: true)
+            LedgerRow(label: "Plugin", value: store.pluginVersion ?? "not connected yet", leader: true)
             LedgerRow(label: "Protocol", value: "WebSocket · port \(GameStore.port)", leader: true)
             LedgerRow(label: "Map tiles", value: "Rockstar Games", leader: true)
 

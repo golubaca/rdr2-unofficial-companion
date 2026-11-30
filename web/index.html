@@ -209,6 +209,7 @@ const pad = n => String(n).padStart(2, "0");
 
 function onState(s) {
   $("paused").hidden = s.type !== "paused";
+  $("dot").title = `Plugin ${s.version || "1.0.0 or older"}`;
   if (s.type !== "state") return;
   state = s;
   const p = s.player, h = s.horse, t = s.time;

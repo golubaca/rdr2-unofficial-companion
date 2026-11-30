@@ -190,7 +190,25 @@ cd plugin; cargo build --release
 
 ## Releasing
 
-`tools/build_release.ps1` builds the plugin, the signed APK and the dashboard zip into `dist/`, then checks the `.asi` doesn't contain your Windows user name. Upload the three files to a GitHub release.
+Each part has its own version, so a fix to one part doesn't force a release of the others:
+
+| Part | Version lives in | Released through |
+|---|---|---|
+| Plugin (and the dashboard, which ships with it) | `plugin/Cargo.toml` | GitHub releases |
+| Android app | `android/app/build.gradle.kts`: `versionName`, plus `versionCode` +1 for every build you hand out | GitHub releases |
+| iOS app | `ios/project.yml`: `MARKETING_VERSION`, plus `CURRENT_PROJECT_VERSION` +1 for every TestFlight upload | TestFlight / App Store |
+
+Versions follow semver: patch for fixes, minor for new features. Bump a version only in the release that ships it.
+
+What keeps the parts compatible is the **protocol** number, not the versions. The plugin's `PROTOCOL` (`plugin/src/lib.rs`) must match `GameRepository.PROTOCOL` (Android) and `GameStore.protocolVersion` (iOS). Raise all three only for a change that breaks existing clients, such as a field removed or its meaning changed. New fields don't need it, since clients ignore what they don't know. On a mismatch the apps tell the player whether to update the plugin or the app.
+
+To release, bump the version, commit and push, then run:
+
+```powershell
+.\tools\build_release.ps1 -Component android -Changes "Fixes the map freezing after a reconnect."
+```
+
+`-Component` takes `plugin`, `android` or both. The script rebuilds only those parts and copies the others from the latest GitHub release, so every release carries the current `.asi`, APK and dashboard (the README's "latest release" link always has everything). It writes `dist/notes.md` with the changes, each part's version and checksums, and checks the `.asi` doesn't contain your Windows user name. Look it over, then run it again with `-Publish` to create the release, tagged like `android-1.0.1` or `plugin-1.1.0-android-1.1.0`.
 
 The APK is signed with a release key described in `android/keystore.properties` (git-ignored):
 
@@ -237,6 +255,7 @@ Connect to `ws://<PC-IP>:8765`. The server sends a text frame whenever the state
 ```json
 {
   "type": "state",
+  "version": "1.1.0", "protocol": 1,
   "player": {
     "x": -297.4, "y": 791.2, "z": 118.3, "heading": 87.5,
     "health": 150, "healthMax": 150, "stamina": 80.0, "staminaMax": 100.0,
@@ -269,7 +288,8 @@ Connect to `ws://<PC-IP>:8765`. The server sends a text frame whenever the state
 - `nearby` is refreshed about once a second. `peds` is every loaded non-human ped (animals, horses, fish) other than you, as `[model hash (unsigned), x, y, dead, quality]`. `quality` is the pelt rating from `_GET_PED_QUALITY`: 0, 1 or 2 for 1–3 stars, or -1 for none. `web/models.js` maps the hash to a name. `objects` holds only the models some client asked for with `watchObjects`, as `[model name, x, y]`.
 - Any float the game returns as NaN is sent as `null`.
 - `weather.*` is a name, or a hex hash if the weather is not in the plugin's list.
-- In Red Dead Online the plugin sends `{"type": "paused", "reason": "online"}` instead of the state, at the same rate. Clients should show that the companion is paused, and must not treat it as a lost connection.
+- `version` is the plugin version and `protocol` the protocol number (see [Releasing](#releasing)). Plugins before 1.1.0 send neither; treat that as protocol 1. Both are also in the paused frame.
+- In Red Dead Online the plugin sends `{"type": "paused", "reason": "online", "version": "1.1.0", "protocol": 1}` instead of the state, at the same rate. Clients should show that the companion is paused, and must not treat it as a lost connection.
 
 Commands a client can send:
 

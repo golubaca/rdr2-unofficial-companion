@@ -20,8 +20,10 @@ class WorldStateTest {
     @Test
     fun decodesThePausedFrame() {
         // GameRepository relies on this decoding, so it can show the Red Dead Online notice.
-        val frame = json.decodeFromString<WorldState>("""{"type":"paused","reason":"online"}""")
+        val frame = json.decodeFromString<WorldState>("""{"type":"paused","reason":"online","version":"1.1.0","protocol":1}""")
         assertEquals("paused", frame.type)
+        assertEquals("1.1.0", frame.version)
+        assertEquals(1, frame.protocol)
     }
 
     @Test
@@ -74,6 +76,7 @@ class WorldStateTest {
     fun toleratesMissingOptionalFields() {
         val state = json.decodeFromString<WorldState>("""{"player":{"x":1,"y":2}}""")
         assertNull(state.type)
+        assertNull(state.protocol) // plugins before 1.1.0; GameRepository treats this as protocol 1
         assertEquals(1.0, state.player.x, 0.0001)
         assertNull(state.horse)
         assertNull(state.cash)

@@ -11,6 +11,9 @@ use std::sync::{Arc, OnceLock};
 
 const ADDR: &str = "0.0.0.0:8765";
 const TICK_MS: u32 = 200; // ~5 updates per second
+const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// Raise only when a change would break existing clients (a field removed or its meaning changed).
+const PROTOCOL: u32 = 1;
 
 // Native hashes from alloc8or/rdr3-nativedb-data natives.json.
 const PLAYER_ID: u64 = 0x217E9DC48139933D;
@@ -128,7 +131,7 @@ extern "C" fn script_main() {
     static SERVER: OnceLock<Option<Arc<server::Server>>> = OnceLock::new();
     let srv = SERVER.get_or_init(|| match std::net::TcpListener::bind(ADDR) {
         Ok(l) => {
-            log(&format!("listening on ws://{ADDR}"));
+            log(&format!("rdr2-companion {VERSION} (protocol {PROTOCOL}) listening on ws://{ADDR}"));
             Some(server::start(l))
         }
         Err(e) => {
@@ -148,7 +151,7 @@ extern "C" fn script_main() {
                 log(if online { "online session: plugin paused" } else { "story mode: plugin resumed" });
             }
             if online {
-                srv.publish(json!({"type": "paused", "reason": "online"}).to_string());
+                srv.publish(json!({"type": "paused", "reason": "online", "version": VERSION, "protocol": PROTOCOL}).to_string());
             } else {
                 for cmd in commands {
                     handle(&cmd, &mut blip);
@@ -259,6 +262,8 @@ fn read_state(srv: &server::Server) -> Value {
 
     json!({
         "type": "state",
+        "version": VERSION,
+        "protocol": PROTOCOL,
         "player": me,
         "horse": horse,
         "cash": int(MONEY_GET_CASH_BALANCE, &[]), // cents

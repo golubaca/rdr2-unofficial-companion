@@ -48,6 +48,9 @@ final class GameStore {
     /// When the plugin last said it is paused (the player is in Red Dead Online).
     private(set) var pausedAt: Date?
     private(set) var connectedAt: Date?
+    /// The plugin's version and protocol. Plugins before 1.1.0 send neither, which means protocol 1.
+    private(set) var pluginVersion: String?
+    private(set) var pluginProtocol: Int?
     private(set) var hasConnected = false
     private(set) var now = Date()
 
@@ -95,6 +98,8 @@ final class GameStore {
     @ObservationIgnored private let compKeySet: Set<String>
 
     nonisolated static let port = 8765
+    /// The plugin protocol this app speaks. Raise it together with the plugin's PROTOCOL.
+    static let protocolVersion = 1
     static let maxCompediumPage = 70
 
     // MARK: Init
@@ -156,8 +161,21 @@ final class GameStore {
         }
     }
 
+    /// Set when the plugin speaks a different protocol than this app, so one of them needs updating.
+    var protocolProblem: String? {
+        guard let pluginProtocol else { return nil }
+        if pluginProtocol < Self.protocolVersion {
+            return "The plugin on your PC is outdated. Install the latest rdr2_companion.asi from GitHub."
+        }
+        if pluginProtocol > Self.protocolVersion {
+            return "This app is older than the plugin on your PC. Update the app."
+        }
+        return nil
+    }
+
     var statusDetail: String {
         if isPaused { return "You are in Red Dead Online. The companion works in Story Mode only." }
+        if phase == .live, let protocolProblem { return protocolProblem }
         if let lastStateAt {
             let age = now.timeIntervalSince(lastStateAt)
             if age < 2 { return "Live from Story Mode" }
@@ -583,12 +601,22 @@ final class GameStore {
 
     // MARK: Incoming state
 
-    private struct FrameType: Decodable { var type: String? }
+    private struct FrameHeader: Decodable {
+        var type: String?
+        var version: String?
+        var proto: Int?
+        enum CodingKeys: String, CodingKey { case type, version, proto = "protocol" }
+    }
 
     private func handleMessage(_ text: String) {
         guard let data = text.data(using: .utf8) else { return }
         // {"type":"paused"} has no player, so it never decodes as a WorldState.
-        if (try? decoder.decode(FrameType.self, from: data))?.type == "paused" {
+        let header = try? decoder.decode(FrameHeader.self, from: data)
+        if let header {
+            pluginProtocol = header.proto ?? 1
+            pluginVersion = header.version ?? "1.0.0 or older"
+        }
+        if header?.type == "paused" {
             pausedAt = Date()
             phase = .live
             return

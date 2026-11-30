@@ -218,6 +218,8 @@ function makeState(client, now) {
   const blend = (Math.sin((now - started) / 9000) + 1) / 2;
   return {
     type: "state",
+    version: VERSION,
+    protocol: 1,
     player: {
       ...pedStats(player),
       deadEye: 45,
@@ -415,11 +417,12 @@ function sendFrame(client, opcode, payload) {
 
 // --online: act like the plugin in Red Dead Online, which sends only a paused notice.
 const ONLINE = process.argv.includes("--online");
+const VERSION = "mock";
 
 setInterval(() => {
   const now = Date.now();
   for (const client of clients) {
-    const state = JSON.stringify(ONLINE ? { type: "paused", reason: "online" } : makeState(client, now));
+    const state = JSON.stringify(ONLINE ? { type: "paused", reason: "online", version: VERSION, protocol: 1 } : makeState(client, now));
     sendFrame(client, 0x1, Buffer.from(state));
     if (!client.stateSent) {
       client.stateSent = true;

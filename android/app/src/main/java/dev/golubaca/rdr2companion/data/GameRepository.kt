@@ -86,6 +86,10 @@ class GameRepository(
     private fun lastMessageAt(): Long? = listOfNotNull(_lastStateAt.value, pausedAt).maxOrNull()
     val lastStateAt = _lastStateAt
 
+    private val _pluginVersion = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
+    val pluginVersion = _pluginVersion
+    @Volatile private var pluginProtocol: Int? = null
+
     private val _trail = kotlinx.coroutines.flow.MutableStateFlow<List<List<WorldPoint>>>(listOf(emptyList()))
     val trail = _trail
 
@@ -394,6 +398,8 @@ class GameRepository(
 
     private fun handleMessage(text: String) {
         val decoded = runCatching { json.decodeFromString<WorldState>(text) }.getOrNull() ?: return
+        pluginProtocol = decoded.protocol ?: 1
+        _pluginVersion.value = decoded.version ?: "1.0.0 or older"
         if (decoded.type == "paused") {
             pausedAt = System.currentTimeMillis()
             _phase.value = Phase.OPEN
@@ -659,8 +665,19 @@ class GameRepository(
         return best?.takeIf { it.second < 2_600 }?.first
     }
 
+    /** Set when the plugin speaks a different protocol than this app, so one of them needs updating. */
+    fun protocolProblem(): String? {
+        val theirs = pluginProtocol ?: return null
+        return when {
+            theirs < PROTOCOL -> "The plugin on your PC is outdated. Install the latest rdr2_companion.asi from GitHub."
+            theirs > PROTOCOL -> "This app is older than the plugin on your PC. Update the app."
+            else -> null
+        }
+    }
+
     fun statusDetail(): String {
         if (isPaused()) return "You are in Red Dead Online. The companion works in Story Mode only."
+        if (_phase.value == Phase.OPEN) protocolProblem()?.let { return it }
         val last = _lastStateAt.value
         if (last != null) {
             val age = (System.currentTimeMillis() - last) / 1000
@@ -723,6 +740,8 @@ class GameRepository(
 
     companion object {
         const val PORT = 8765
+        /** The plugin protocol this app speaks. Raise it together with the plugin's PROTOCOL. */
+        const val PROTOCOL = 1
         const val MAX_COMPENDIUM_PAGE = 70
     }
 }

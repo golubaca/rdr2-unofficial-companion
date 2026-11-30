@@ -108,6 +108,9 @@ data class NearbyObject(
 @Serializable
 data class WorldState(
     val type: String? = null,
+    /** Plugin version and protocol; plugins before 1.1.0 send neither (protocol 1). */
+    val version: String? = null,
+    val protocol: Int? = null,
     val player: Ped = Ped(),
     val horse: Ped? = null,
     val cash: Double? = null,

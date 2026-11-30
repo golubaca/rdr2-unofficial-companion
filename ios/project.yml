@@ -11,7 +11,7 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     IPHONEOS_DEPLOYMENT_TARGET: "17.0"
-    MARKETING_VERSION: "1.0"
+    MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
     ENABLE_USER_SCRIPT_SANDBOXING: YES
     SWIFT_EMIT_LOC_STRINGS: YES
@@ -44,6 +44,9 @@ targets:
       path: RDR2Companion/Info.plist
       properties:
         CFBundleDisplayName: RDR2 Companion
+        # Versions come from MARKETING_VERSION / CURRENT_PROJECT_VERSION above.
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSLocalNetworkUsageDescription: RDR2 Companion connects to the companion plugin on your gaming PC over your local Wi-Fi network.
         NSAppTransportSecurity:
           # The plugin speaks cleartext ws:// on a user-entered LAN or

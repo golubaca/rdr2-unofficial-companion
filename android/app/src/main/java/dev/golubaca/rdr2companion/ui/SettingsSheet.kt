@@ -168,7 +168,9 @@ fun SettingsSheet(container: AppContainer, onDismiss: () -> Unit) {
             }
 
             DetailCard(title = "About") {
-                Text("RDR2 Companion 1.0", style = MaterialTheme.typography.bodyMedium, color = Rd.Parchment)
+                val pluginVersion by game.pluginVersion.collectAsStateWithLifecycle()
+                Text("RDR2 Companion ${dev.golubaca.rdr2companion.BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium, color = Rd.Parchment)
+                Text("Plugin ${pluginVersion ?: "not connected yet"}", style = MaterialTheme.typography.bodySmall, color = Rd.Dim)
                 Text(
                     "Unofficial fan project. Map and compendium imagery © Rockstar Games. Field guide data from openly licensed community sources.",
                     style = MaterialTheme.typography.bodySmall,
