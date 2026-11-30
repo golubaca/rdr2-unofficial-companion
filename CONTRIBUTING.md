@@ -18,7 +18,7 @@ The apps read the JSON in `data/v1/`. **Don't edit those files by hand.** They'r
 
 | File | What it holds | Where to fix it |
 |---|---|---|
-| `compendium.json` | The Animals, Fish and Herbs lists, with the names players see | `tools/build_compendium.py` (the `ANIMAL_NAMES`, `FISH` and herb name tables) |
+| `compendium.json` | The Animals, Fish and Plants lists: names and order as the in-game Compendium shows them | `tools/compendium_ingame.json`. Ids under `unverified` haven't been confirmed in a save yet: if an entry never shows progress in the app after you've hunted it, say so |
 | `guide_animals.json` | Animal guide pages: photo, description, where to hunt, crafting uses | `tools/build_guide_data.mjs`: `aliasedGroupName` decides which page a compendium entry opens; `OWN_GROUP` moves a species to its own page and replaces fields the source got wrong |
 | `guide_crafting.json`, `guide_horses.json` | Trapper, fence, camp, recipes; horse breeds | `tools/build_guide_data.mjs` |
 | `locations.json` | Map markers | `tools/build_locations.py` |
@@ -29,7 +29,7 @@ Most of this data comes from other open projects (listed at the top of each scri
 Then regenerate, from the repo root, in this order (later steps read earlier output):
 
 ```bash
-python3 tools/build_compendium.py     # if you changed it
+python3 tools/build_compendium.py     # if you changed compendium_ingame.json
 python3 tools/build_locations.py      # if you changed it
 python3 tools/build_models.py         # if you changed it
 python3 tools/build_app_data.py       # copies the three above into data/v1

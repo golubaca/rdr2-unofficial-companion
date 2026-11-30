@@ -115,7 +115,7 @@ struct CompendiumEntry: Identifiable, Sendable, Hashable {
     let id: String
     let name: String
     let category: String
-    var isLegendary: Bool { id.contains("legendary") }
+    var isLegendary: Bool { name.hasPrefix("Legendary") }  // the id misses some (at_gator_bull, at_buffalo_tatanka)
 }
 
 struct CompendiumCategory: Identifiable, Sendable {

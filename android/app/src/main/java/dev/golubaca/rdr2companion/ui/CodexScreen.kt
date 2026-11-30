@@ -320,7 +320,7 @@ private fun EntryDetailSheet(container: AppContainer, entry: CompendiumEntry) {
                     if (animal?.legendary == true || entry.isLegendary) Pill("LEGENDARY", Rd.Gold)
                 }
                 Text(
-                    text = animal?.className ?: if (entry.category == "fish") "Fish" else if (entry.category == "herbs") "Herb" else "Compendium entry",
+                    text = animal?.className ?: if (entry.category == "fish") "Fish" else if (entry.category == "herbs") "Plant" else "Compendium entry",
                     style = MaterialTheme.typography.labelSmall,
                     color = Rd.Dim,
                 )

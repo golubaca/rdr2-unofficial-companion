@@ -186,6 +186,6 @@ enum Catalogue {
     static let compendiumKinds: [String: (title: String, verb: String, verbs: [String: String])] = [
         "animals": ("Animals", "hunted", ["KILLED": "killed", "SKINNED": "skinned", "TRACKED": "tracked"]),
         "fish": ("Fish", "caught", ["CAUGHT": "caught"]),
-        "herbs": ("Herbs", "picked", ["PICK": "picked"]),
+        "herbs": ("Plants", "picked", ["PICK": "picked"]),
     ]
 }

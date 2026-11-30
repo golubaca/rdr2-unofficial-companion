@@ -56,7 +56,7 @@ data class CompendiumEntry(
     val name: String,
     val category: String,
 ) {
-    val isLegendary: Boolean get() = id.contains("legendary")
+    val isLegendary: Boolean get() = name.startsWith("Legendary") // the id misses some (at_gator_bull, at_buffalo_tatanka)
 }
 
 data class CompendiumCategory(

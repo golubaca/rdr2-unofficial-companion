@@ -97,7 +97,7 @@ object Catalogue {
             verbs = mapOf("KILLED" to "killed", "SKINNED" to "skinned", "TRACKED" to "tracked"),
         ),
         "fish" to CompendiumKind("Fish", "caught", mapOf("CAUGHT" to "caught")),
-        "herbs" to CompendiumKind("Herbs", "picked", mapOf("PICK" to "picked")),
+        "herbs" to CompendiumKind("Plants", "picked", mapOf("PICK" to "picked")),
     )
 }
 

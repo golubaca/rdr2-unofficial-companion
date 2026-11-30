@@ -400,6 +400,8 @@ function aliasedGroupName(entryName) {
     [/\bpossum\b/, "Opossums"],
     [/\brabbit\b/, "Rabbits & Hares"],
     [/\bsnapping turtle\b/, "Snapping Turtles"],
+    [/\belk\b/, "Elk"],
+    [/\bpronghorn\b/, "Pronghorn"],
   ];
   for (const [pattern, group] of rules) if (pattern.test(key)) return group;
   const compactRules = {
@@ -453,7 +455,10 @@ for (const group of groups) {
 }
 
 const fish = COMPENDIUM.fish.map(([id, name]) => {
-  const fishMatch = bestMatch(name, naturalistFish, "name", 0.48);
+  // The fuzzy match ignores "Legendary", so it would pick the normal fish's text; take the legendary fish's own text
+  // when the almanac has some (over 40 characters, which skips notes like "(can't actually be caught)").
+  const ownText = (entry) => [].concat(entry.description || []).join(" ").trim().length > 40;
+  const fishMatch = naturalistFish.find((entry) => entry.name === name && ownText(entry)) || bestMatch(name, naturalistFish, "name", 0.48);
   const natural = fishMatch || naturalistFor(name);
   const description = Array.isArray(natural?.description)
     ? natural.description.filter(Boolean).join("\n\n")

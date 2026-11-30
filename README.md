@@ -249,7 +249,7 @@ After regenerating, reload the dashboard with Ctrl+F5 so the browser doesn't kee
 
 Animal and horse names come from the game's ped model list in femga/rdr3_discoveries, baked into `web/models.js` by `python tools/build_models.py`.
 
-The compendium list (171 animals, 16 fish, 43 herbs) comes from Evasion3356/Rampagio (MIT), which extracted it from the game scripts. It's baked into `web/compendium.js` by `python tools/build_compendium.py`.
+The compendium list (178 animals, 30 fish, 43 plants) follows the in-game Compendium: names and order are in `tools/compendium_ingame.json`, and `python tools/build_compendium.py` bakes it into `web/compendium.js`. The stat ids are checked against Evasion3356/Rampagio (MIT), which extracted them from the game scripts; 24 ids Rampagio lacks (some animals and 14 legendary fish) are marked unverified until a save confirms them.
 
 ## Protocol (for clients)
 
