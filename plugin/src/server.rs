@@ -14,7 +14,7 @@ use tungstenite::{Message, protocol::WebSocketConfig};
 const MAX_CLIENTS: usize = 8;
 const MAX_QUEUED: usize = 32;
 const MAX_MESSAGE: usize = 4096;
-const MAX_WATCHED: usize = 128;
+const MAX_WATCHED: usize = 256; // apps watch ~140 object models (gold, money, plants)
 const POLL: Duration = Duration::from_millis(100);
 
 /// Watch commands handled here instead of being queued: (command, field holding the list).

@@ -70,7 +70,7 @@ enum MapSymbols {
 // MARK: - Live nearby layers
 
 enum LiveKind: String, CaseIterable, Identifiable, Sendable {
-    case horse, animal, perfect, fish, gold, money
+    case horse, animal, perfect, fish, plant, gold, money
 
     var id: String { key }
     var key: String { "live_\(rawValue)" }
@@ -81,6 +81,7 @@ enum LiveKind: String, CaseIterable, Identifiable, Sendable {
         case .animal: "Animals"
         case .perfect: "Perfect animals"
         case .fish: "Fish"
+        case .plant: "Plants"
         case .gold: "Gold"
         case .money: "Money"
         }
@@ -92,6 +93,7 @@ enum LiveKind: String, CaseIterable, Identifiable, Sendable {
         case .animal: "pawprint.fill"
         case .perfect: "star.fill"
         case .fish: "fish.fill"
+        case .plant: "leaf.fill"
         case .gold: "dollarsign.circle.fill"
         case .money: "bag.fill"
         }
@@ -103,6 +105,7 @@ enum LiveKind: String, CaseIterable, Identifiable, Sendable {
         case .animal: .sage
         case .perfect: .gold
         case .fish: .blue
+        case .plant: .purple
         case .gold: .gold
         case .money: .green
         }
@@ -148,6 +151,10 @@ enum StaticData {
         let compendiumPairs: [CompendiumPair]
         let compendiumKeys: Set<String>
         let pedModels: [UInt32: PedModel]
+        /// Plant object models in watch order, and model -> herb compendium id. One plant is several objects.
+        let plantModelList: [String]
+        let plantModels: [String: String]
+        let plantNames: [String: String]
         let defaultLayerKeys: Set<String>
 
         init() {
@@ -166,8 +173,13 @@ enum StaticData {
             }
             compendiumKeys = Set(compendiumPairs.map(\.key))
             pedModels = StaticData.loadPedModels()
+            let plantRows = (StaticData.decode([[String]].self, from: "plant_models") ?? []).filter { $0.count >= 2 }
+            plantModelList = plantRows.map { $0[0] }
+            plantModels = Dictionary(plantRows.map { ($0[0], $0[1]) }, uniquingKeysWith: { first, _ in first })
+            let herbs = compendium.first { $0.key == "herbs" }?.entries ?? []
+            plantNames = Dictionary(herbs.map { ($0.id, $0.name) }, uniquingKeysWith: { first, _ in first })
             var keys = Set(categories.filter { $0.group == "Shops" }.map(\.key))
-            keys.formUnion(["live_perfect", "live_horse", "live_gold", "live_money"])
+            keys.formUnion(["live_perfect", "live_horse", "live_plant", "live_gold", "live_money"])
             defaultLayerKeys = keys
         }
     }
@@ -179,6 +191,10 @@ enum StaticData {
     static var compendiumKeys: Set<String> { loaded.compendiumKeys }
     static var pedModels: [UInt32: PedModel] { loaded.pedModels }
     static var defaultLayerKeys: Set<String> { loaded.defaultLayerKeys }
+    static var plantModels: [String: String] { loaded.plantModels }
+    static var plantNames: [String: String] { loaded.plantNames }
+    /// Everything to send with watchObjects. Gold and money first: plugins before 1.1.0 keep only 128 names.
+    static var watchedObjectModels: [String] { liveObjectModels + loaded.plantModelList }
 
     static let liveObjectModels: [String] = [
         "s_pickup_goldbar01x", "s_pickup_goldbar02x", "p_inv_treasuregoldbar01x", "p_inv_treasuregoldbar02x",

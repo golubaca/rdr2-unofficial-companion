@@ -19,6 +19,7 @@ enum class LiveKind(val key: String, val displayName: String) {
     ANIMAL("live_animal", "Animals"),
     PERFECT("live_perfect", "Perfect animals"),
     FISH("live_fish", "Fish"),
+    PLANT("live_plant", "Plants"),
     GOLD("live_gold", "Gold"),
     MONEY("live_money", "Money"),
     ;
@@ -104,10 +105,15 @@ class StaticData(private val files: DataFiles) {
         }
         val compendiumKeys: Set<String> by lazy { compendiumPairs.map { it.key }.toSet() }
         val pedModels: Map<Long, PedModel> by lazy { loadPedModels() }
+        val plantModels: Map<String, String> by lazy { loadPlantModels() }
+        val plantNames: Map<String, String> by lazy {
+            compendium.firstOrNull { it.key == "herbs" }?.entries?.associate { it.id to it.name } ?: emptyMap()
+        }
         val defaultLayerKeys: Set<String> by lazy {
             categories.filter { it.group == "Shops" }.map { it.key }.toSet() + setOf(
                 LiveKind.PERFECT.key,
                 LiveKind.HORSE.key,
+                LiveKind.PLANT.key,
                 LiveKind.GOLD.key,
                 LiveKind.MONEY.key,
             )
@@ -125,6 +131,13 @@ class StaticData(private val files: DataFiles) {
     val compendiumPairs: List<CompendiumPair> get() = loaded.compendiumPairs
     val compendiumKeys: Set<String> get() = loaded.compendiumKeys
     val pedModels: Map<Long, PedModel> get() = loaded.pedModels
+
+    /** Plant object model -> herb compendium id. One plant is several objects (stalks, flowers). */
+    val plantModels: Map<String, String> get() = loaded.plantModels
+    val plantNames: Map<String, String> get() = loaded.plantNames
+
+    /** Everything to send with watchObjects. Gold and money first: plugins before 1.1.0 keep only 128 names. */
+    val watchedObjectModels: List<String> get() = liveObjectModels + plantModels.keys
     val defaultLayerKeys: Set<String> get() = loaded.defaultLayerKeys
 
     val liveObjectModels: List<String> = listOf(
@@ -195,6 +208,13 @@ class StaticData(private val files: DataFiles) {
             }
             CompendiumCategory(key, meta.title, meta.verb, entries)
         }
+    }
+
+    private fun loadPlantModels(): Map<String, String> {
+        val rows = runCatching {
+            json.decodeFromString<List<List<String>>>(files.read("plant_models.json"))
+        }.getOrDefault(emptyList())
+        return rows.filter { it.size >= 2 }.associate { it[0] to it[1] }
     }
 
     private fun loadPedModels(): Map<Long, PedModel> {

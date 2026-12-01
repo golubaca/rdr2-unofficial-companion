@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Bake web/locations.js, compendium.js and models.js into data/v1, which both apps bundle and GitHub Pages serves.
+"""Bake web/locations.js, compendium.js, models.js and plants.js into data/v1, which both apps bundle and GitHub Pages serves.
 
 Locations stay in the same source order as the dashboard. Their Leaflet lat/lng are
 converted back to game-world x/y so the app never needs the dashboard's projection:
@@ -61,11 +61,16 @@ def main() -> None:
     models_json = json.dumps(models, separators=(",", ":")) + "\n"
     (OUT / "ped_models.json").write_text(models_json, encoding="utf-8", newline="\n")
 
+    plants = literal("PLANT_MODELS", (WEB / "plants.js").read_text(encoding="utf-8"))
+    plants_json = "[\n" + ",\n".join(" " + json.dumps(row) for row in plants) + "\n]\n"
+    (OUT / "plant_models.json").write_text(plants_json, encoding="utf-8", newline="\n")
+
     points = sum(len(c["points"]) for c in baked)
     entries = sum(len(v) for v in compendium.values())
     print(f"locations: {len(baked)} categories, {points} points")
     print(f"compendium: {entries} entries")
     print(f"ped models: {len(models)} hashes")
+    print(f"plant models: {len(plants)}")
 
 
 if __name__ == "__main__":

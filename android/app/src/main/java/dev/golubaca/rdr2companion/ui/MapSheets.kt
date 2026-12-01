@@ -290,7 +290,7 @@ fun MapNearbySheet(
             Text("What is loaded around you", style = MaterialTheme.typography.displaySmall, color = Rd.Parchment)
             GoldRule(Modifier.padding(vertical = 8.dp))
             Text(
-                "The plugin rescans loaded animals, fish, horses and loot about once a second.",
+                "The plugin rescans loaded animals, fish, horses, plants and loot about once a second.",
                 style = MaterialTheme.typography.bodySmall,
                 color = Rd.Dim,
             )

@@ -234,7 +234,7 @@ address into the box. It shows live stats and a position map with your trail.
 - Mouse wheel: zoom
 - Drag: pan
 - Map icons panel: turn shop and collectible icons on or off (the browser remembers your choice)
-- **Nearby (live)**: horses (breed and coat), animals, fish, gold and money bags that the game has loaded around you, refreshed every second. That's roughly what's within a few hundred metres, not the whole map. Dead animals are faded. Animal tooltips show pelt stars (★★☆), and perfect (3-star) animals have their own layer, which is on by default.
+- **Nearby (live)**: horses (breed and coat), animals, fish, plants, gold and money bags that the game has loaded around you, refreshed every second. Plants load within about 70 m. That's roughly what's within a few hundred metres, not the whole map. Dead animals are faded. Animal tooltips show pelt stars (★★☆), and perfect (3-star) animals have their own layer, which is on by default.
 - Right-click an icon: mark it collected (faded with ✓); right-click again to undo. The "Collected" button switches between fading and hiding them. Treasure icons mark themselves when you pick up gold or money within 4 m and the nearest treasure icon is within 30 m. The game doesn't expose which collectibles you've already taken, so nothing older is known, and other kinds (cards, hats, ...) are marked by hand. Marks are saved in this browser only.
 
 The map uses Rockstar's Social Club tiles, so it needs internet. The game-to-map formula comes from the RDR2 Collectors Map project (jeanropke/RDR2CollectorsMap).
@@ -305,7 +305,7 @@ Commands a client can send:
 
 The server ignores anything else, and any coordinate with an absolute value of 10000 or more. It also closes the connection on a message over 4 KB.
 
-`watchStats` and `watchObjects` each replace *your connection's* list of that kind (at most 128 entries). The state includes the stats every connected client is watching, merged. A list is dropped when its client disconnects, so re-send it after you connect. The app's `Catalogue.stats` holds the stats confirmed to work, and it pages the ~570 compendium stats through `watchStats` 70 at a time.
+`watchStats` and `watchObjects` each replace *your connection's* list of that kind (at most 256 entries; plugins before 1.1.0 keep 128). The state includes the stats every connected client is watching, merged. A list is dropped when its client disconnects, so re-send it after you connect. The app's `Catalogue.stats` holds the stats confirmed to work, and it pages the ~570 compendium stats through `watchStats` 70 at a time.
 
 ### Stats found in game
 

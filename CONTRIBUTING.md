@@ -23,6 +23,7 @@ The apps read the JSON in `data/v1/`. **Don't edit those files by hand.** They'r
 | `guide_crafting.json`, `guide_horses.json` | Trapper, fence, camp, recipes; horse breeds | `tools/build_guide_data.mjs` |
 | `locations.json` | Map markers | `tools/build_locations.py` |
 | `ped_models.json` | Names for the animals the live map shows | `tools/build_models.py` |
+| `plant_models.json` | Which object models are which plant on the live map (one plant is several objects) | `web/plants.js`, then `python3 tools/build_app_data.py`. Keep each plant's main model first |
 
 Most of this data comes from other open projects (listed at the top of each script). If the mistake is in that project, a fix there helps everyone. Mention it in your pull request.
 

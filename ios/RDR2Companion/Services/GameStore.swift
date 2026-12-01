@@ -100,6 +100,7 @@ final class GameStore {
     /// The plugin protocol this app speaks. Raise it together with the plugin's PROTOCOL.
     static let protocolVersion = 1
     static let maxCompediumPage = 70
+    static let plantMergeMetres = 3.0
 
     // MARK: Init
 
@@ -255,7 +256,7 @@ final class GameStore {
             let animalLike: Bool
             switch item.kind {
             case .animal, .perfect, .fish, .horse: animalLike = true
-            case .gold, .money: animalLike = false
+            case .plant, .gold, .money: animalLike = false
             }
             return animalLike && speciesFilter.contains(item.name)
         }.count
@@ -273,7 +274,7 @@ final class GameStore {
         switch item.kind {
         case .animal, .perfect, .fish, .horse:
             return speciesFilter.isEmpty || speciesFilter.contains(item.name)
-        case .gold, .money:
+        case .plant, .gold, .money:
             return true
         }
     }
@@ -581,7 +582,7 @@ final class GameStore {
     }
 
     private func sendWatchObjects() {
-        sendJSON(["cmd": "watchObjects", "models": StaticData.liveObjectModels.map { [$0] }])
+        sendJSON(["cmd": "watchObjects", "models": StaticData.watchedObjectModels.map { [$0] }])
     }
 
     private func sendJSON(_ object: [String: Any]) {
@@ -704,7 +705,25 @@ final class GameStore {
                 )
             )
         }
+        var plants: [NearbyItem] = []
         for (index, object) in nearby.objects.enumerated() {
+            if let herb = StaticData.plantModels[object.model] {
+                // A plant is several objects (stalks, flowers) a metre or two apart: show one marker per plant.
+                if !plants.contains(where: { $0.model == herb && $0.point.distance(to: object.point) < Self.plantMergeMetres }) {
+                    plants.append(
+                        NearbyItem(
+                            id: "plant-\(index)-\(herb)",
+                            kind: .plant,
+                            name: StaticData.plantNames[herb] ?? herb,
+                            point: object.point,
+                            dead: false,
+                            quality: -1,
+                            model: herb
+                        )
+                    )
+                }
+                continue
+            }
             guard let kind = StaticData.liveObjectKind[object.model] else { continue }
             items.append(
                 NearbyItem(
@@ -718,6 +737,7 @@ final class GameStore {
                 )
             )
         }
+        items.append(contentsOf: plants)
         // The plugin rescans once a second; skip the array diff when nothing changed.
         if items == lastNearbySignature { return }
         lastNearbySignature = items
