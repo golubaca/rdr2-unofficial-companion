@@ -213,6 +213,48 @@ enum GuideData {
         return groupsByID[groupID]
     }
 
+    /// Map a live game animal name ("Alligator", "Bear", "Bison") to a compendium
+    /// entry whose guide page can show the species family.
+    static func animalEntry(forLiveName name: String) -> CompendiumEntry? {
+        let normalized = name.replacingOccurrences(of: " (dog)", with: "")
+        if let exact = StaticData.compendiumEntry(named: normalized, category: "animals") {
+            return exact
+        }
+
+        let liveTokens = tokens(normalized)
+        let liveCompact = compact(normalized)
+        var best: (group: AnimalGuide, score: Double)?
+
+        for group in animals.groups {
+            var score = 0.0
+            let groupCompact = compact(group.name)
+            if groupCompact == liveCompact { score += 4 }
+            else if groupCompact.contains(liveCompact) || liveCompact.contains(groupCompact) { score += 2 }
+            score += Double(tokens(group.name).intersection(liveTokens).count) * 0.5
+
+            for species in group.species {
+                let speciesCompact = compact(species.name)
+                if speciesCompact == liveCompact { score += 5 }
+                else if speciesCompact.contains(liveCompact) || liveCompact.contains(speciesCompact) { score += 1.5 }
+                score += Double(tokens(species.name).intersection(liveTokens).count) * 0.75
+            }
+
+            if score > (best?.score ?? 0) {
+                best = (group, score)
+            }
+        }
+
+        guard let best, best.score > 0 else { return nil }
+        let entries = (best.group.compendiumIds ?? []).compactMap { id in
+            StaticData.compendiumCategory(for: "animals")?.entries.first { $0.id == id }
+        }
+        let legendary = normalized.localizedCaseInsensitiveContains("legendary")
+        return entries.first {
+            $0.isLegendary == legendary
+                && (compact($0.name).contains(liveCompact) || liveCompact.contains(compact($0.name)))
+        } ?? entries.first { $0.isLegendary == legendary } ?? entries.first
+    }
+
     static func fish(for compendiumID: String) -> FishGuide? {
         fishByEntry[compendiumID]
     }

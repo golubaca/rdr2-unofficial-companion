@@ -61,6 +61,7 @@ final class GameStore {
     private(set) var nearby: [NearbyItem] = []
     private(set) var liveCounts: [String: Int] = [:]
     private(set) var speciesFilter: Set<String> = []
+    private(set) var hiddenSpecies: Set<String> = []
     private(set) var compStats: [String: Double] = [:]
     private(set) var compSeenKeys: Set<String> = []
     private(set) var compPage = 0
@@ -131,6 +132,7 @@ final class GameStore {
             layers = StaticData.defaultLayerKeys
         }
         speciesFilter = Set(defaults.stringArray(forKey: "speciesFilter") ?? [])
+        hiddenSpecies = Set(defaults.stringArray(forKey: "hiddenSpecies") ?? [])
         connectionLog = defaults.stringArray(forKey: "connectionLog") ?? []
     }
 
@@ -254,8 +256,7 @@ final class GameStore {
     var hasSpeciesFilter: Bool { !speciesFilter.isEmpty }
 
     var filteredNearbyCount: Int {
-        guard hasSpeciesFilter else { return nearby.count }
-        return nearby.filter { isLiveVisible($0) }.count
+        nearby.filter { isLiveVisible($0) }.count
     }
 
     var filteredSpeciesCount: Int {
@@ -280,6 +281,7 @@ final class GameStore {
     func isLiveVisible(_ item: NearbyItem) -> Bool {
         switch item.kind {
         case .animal, .perfect, .fish, .horse:
+            guard !hiddenSpecies.contains(item.name) else { return false }
             return speciesFilter.isEmpty || speciesFilter.contains(item.name)
         case .plant, .gold, .money:
             return true
@@ -320,6 +322,29 @@ final class GameStore {
         speciesFilter.removeAll()
         defaults.removeObject(forKey: "speciesFilter")
         Haptics.tap()
+    }
+
+    func hideSpecies(_ name: String) {
+        guard hiddenSpecies.insert(name).inserted else { return }
+        saveHiddenSpecies()
+        Haptics.tap()
+    }
+
+    func unhideSpecies(_ name: String) {
+        guard hiddenSpecies.remove(name) != nil else { return }
+        saveHiddenSpecies()
+        Haptics.tap()
+    }
+
+    func clearHiddenSpecies() {
+        guard !hiddenSpecies.isEmpty else { return }
+        hiddenSpecies.removeAll()
+        saveHiddenSpecies()
+        Haptics.tap()
+    }
+
+    private func saveHiddenSpecies() {
+        defaults.set(Array(hiddenSpecies).sorted(), forKey: "hiddenSpecies")
     }
 
     // MARK: Lifecycle

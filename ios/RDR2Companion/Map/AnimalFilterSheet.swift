@@ -36,9 +36,16 @@ struct AnimalFilterSheet: View {
         return result
     }
 
+    private var hiddenList: [Species] {
+        allSpecies
+            .filter { store.hiddenSpecies.contains($0.name) }
+            .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+    }
+
     private var nearbySpecies: [Species] {
         let counts = counts
         return allSpecies
+            .filter { !store.hiddenSpecies.contains($0.name) }
             .filter { counts[$0.name]?.total ?? 0 > 0 }
             .filter { matches($0) }
             .sorted {
@@ -52,8 +59,19 @@ struct AnimalFilterSheet: View {
     private var otherSpecies: [Species] {
         let counts = counts
         return allSpecies
+            .filter { !store.hiddenSpecies.contains($0.name) }
             .filter { counts[$0.name]?.total ?? 0 == 0 }
             .filter { matches($0) }
+    }
+
+    private var filterSummary: String {
+        if store.hasSpeciesFilter {
+            return "Showing \(store.speciesFilterSummary) only"
+        }
+        if !store.hiddenSpecies.isEmpty {
+            return "\(store.hiddenSpecies.count) species hidden"
+        }
+        return "All species are shown"
     }
 
     private func matches(_ species: Species) -> Bool {
@@ -70,6 +88,9 @@ struct AnimalFilterSheet: View {
                     header
                     searchField
                     allAnimalsRow
+                    if !hiddenList.isEmpty {
+                        hiddenSection
+                    }
                     if query.isEmpty {
                         section(title: "NEARBY NOW", species: nearbySpecies)
                         section(title: "ALL ANIMALS, FISH & HORSES", species: otherSpecies)
@@ -98,7 +119,7 @@ struct AnimalFilterSheet: View {
                 Text("Animal filter")
                     .font(.display(26, weight: .semibold))
                     .foregroundStyle(Theme.parchment)
-                Text(store.hasSpeciesFilter ? "Showing \(store.speciesFilterSummary) only" : "All species are shown")
+                Text(filterSummary)
                     .font(.label(10, weight: .medium))
                     .foregroundStyle(Theme.dim)
             }
@@ -155,9 +176,9 @@ struct AnimalFilterSheet: View {
                     Text("All animals, fish & horses")
                         .font(.label(12, weight: .semibold))
                         .foregroundStyle(Theme.parchment)
-                    Text("No species restriction")
+                    Text(store.hiddenSpecies.isEmpty ? "No species restriction" : "\(store.hiddenSpecies.count) hidden from the map")
                         .font(.label(8, weight: .medium))
-                        .foregroundStyle(Theme.dim)
+                        .foregroundStyle(store.hiddenSpecies.isEmpty ? Theme.dim : Theme.rust)
                 }
                 Spacer()
                 checkmark(store.speciesFilter.isEmpty)
@@ -209,6 +230,68 @@ struct AnimalFilterSheet: View {
                                 .strokeBorder(Theme.parchment.opacity(0.06), lineWidth: 1)
                         }
                 }
+            }
+        }
+    }
+
+    private var hiddenSection: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("HIDDEN SPECIES")
+                    .font(.label(8, weight: .bold))
+                    .tracking(1.4)
+                    .foregroundStyle(Theme.rust)
+                Spacer()
+                Button("Show all") {
+                    store.clearHiddenSpecies()
+                }
+                .font(.label(8, weight: .bold))
+                .foregroundStyle(Theme.gold)
+                .buttonStyle(.plain)
+            }
+
+            VStack(spacing: 0) {
+                ForEach(Array(hiddenList.enumerated()), id: \.element.id) { index, item in
+                    HStack(spacing: 10) {
+                        Image(systemName: "eye.slash.fill")
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(Theme.rust)
+                            .frame(width: 28, height: 28)
+                            .background(Circle().fill(Theme.rust.opacity(0.12)))
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(item.name)
+                                .font(.label(12, weight: .regular))
+                                .foregroundStyle(Theme.parchmentDim)
+                            Text("Hidden from the map")
+                                .font(.label(8, weight: .medium))
+                                .foregroundStyle(Theme.rust.opacity(0.8))
+                        }
+                        Spacer()
+                        Button("Show") {
+                            store.unhideSpecies(item.name)
+                        }
+                        .font(.label(9, weight: .bold))
+                        .foregroundStyle(Theme.gold)
+                        .padding(.horizontal, 10)
+                        .padding(.vertical, 6)
+                        .background(Capsule().fill(Theme.gold.opacity(0.1)))
+                        .buttonStyle(.plain)
+                    }
+                    .padding(.vertical, 8)
+
+                    if index < hiddenList.count - 1 {
+                        Divider().overlay(Theme.parchment.opacity(0.045))
+                    }
+                }
+            }
+            .padding(.horizontal, 10)
+            .background {
+                RoundedRectangle(cornerRadius: 15, style: .continuous)
+                    .fill(Theme.leather.opacity(0.55))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 15, style: .continuous)
+                            .strokeBorder(Theme.rust.opacity(0.16), lineWidth: 1)
+                    }
             }
         }
     }

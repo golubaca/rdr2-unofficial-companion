@@ -84,6 +84,10 @@ struct MapScreen: View {
                 AnimalFilterSheet()
                     .presentationDetents([.large])
                     .presentationBackground(Theme.ink)
+            case .compendium(let entry):
+                CompendiumEntrySheet(entry: entry)
+                    .presentationDetents([.large])
+                    .presentationBackground(Theme.ink)
             }
         }
         .onDisappear {
@@ -191,6 +195,8 @@ struct MapScreen: View {
                         .contentShape(Rectangle())
                         .onTapGesture { dismissSelection() }
                     if visible {
+                        let entry = compendiumEntry(for: selection)
+                        let canHide = canHideSpecies(selection)
                         MapSelectionCard(
                             marker: selection,
                             player: store.player?.point,
@@ -200,10 +206,25 @@ struct MapScreen: View {
                                 dismissSelection()
                             },
                             onFly: { fly(selection.point, selection.title) },
-                            onClose: { dismissSelection() }
+                            onClose: { dismissSelection() },
+                            onInfo: entry.map { entry in
+                                {
+                                    dismissSelection()
+                                    sheet = .compendium(entry)
+                                }
+                            },
+                            onHide: canHide ? {
+                                store.hideSpecies(selection.title)
+                                showToast("Hidden · \(selection.title)", symbol: "eye.slash.fill")
+                                dismissSelection()
+                            } : nil
                         )
                         .frame(width: min(320, size.width - 28))
-                        .position(calloutPosition(for: screen, in: size))
+                        .position(calloutPosition(
+                            for: screen,
+                            in: size,
+                            height: entry != nil || canHide ? 228 : 180
+                        ))
                         .transition(.scale(scale: 0.92).combined(with: .opacity))
                     }
                 }
@@ -256,6 +277,18 @@ struct MapScreen: View {
                         onClear: {
                             store.clearSpeciesFilter()
                             showToast("All animals shown", symbol: "pawprint.fill")
+                        }
+                    )
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+
+                if !store.hiddenSpecies.isEmpty {
+                    HiddenSpeciesChip(
+                        count: store.hiddenSpecies.count,
+                        onOpen: { sheet = .species },
+                        onClear: {
+                            store.clearHiddenSpecies()
+                            showToast("Hidden species shown", symbol: "eye.fill")
                         }
                     )
                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -497,6 +530,28 @@ struct MapScreen: View {
         showToast(label.map { "Waypoint · \($0)" } ?? "Waypoint set", symbol: "flag.fill")
     }
 
+    private func compendiumEntry(for marker: MapMarker) -> CompendiumEntry? {
+        guard let kind = marker.liveKind else { return nil }
+        switch kind {
+        case .animal, .perfect:
+            return GuideData.animalEntry(forLiveName: marker.title)
+        case .fish:
+            let name = marker.title == "Rainbow Trout" ? "Steelhead Trout" : marker.title
+            return StaticData.compendiumEntry(named: name, category: "fish")
+        case .plant:
+            return StaticData.compendiumEntry(named: marker.title, category: "herbs")
+        case .horse, .gold, .money:
+            return nil
+        }
+    }
+
+    private func canHideSpecies(_ marker: MapMarker) -> Bool {
+        switch marker.liveKind {
+        case .animal, .perfect, .fish, .horse: true
+        default: false
+        }
+    }
+
     private func showToast(_ text: String, symbol: String) {
         toastTask?.cancel()
         withAnimation(.snappy(duration: 0.24)) {
@@ -520,9 +575,8 @@ struct MapScreen: View {
 
     // MARK: - Geometry helpers
 
-    private func calloutPosition(for screen: CGPoint, in size: CGSize) -> CGPoint {
+    private func calloutPosition(for screen: CGPoint, in size: CGSize, height: CGFloat) -> CGPoint {
         let width = min(320, size.width - 28)
-        let height: CGFloat = 180
         let x = min(max(screen.x, 14 + width / 2), size.width - 14 - width / 2)
         var y = screen.y - height / 2 - 28
         if y - height / 2 < 118 {
@@ -591,9 +645,31 @@ struct MapScreen: View {
 
 // MARK: - Supporting models
 
-enum MapSheet: String, Identifiable {
+enum MapSheet: Identifiable {
     case layers, places, nearby, connection, species
-    var id: String { rawValue }
+    case compendium(CompendiumEntry)
+
+    var id: String {
+        switch self {
+        case .layers: "layers"
+        case .places: "places"
+        case .nearby: "nearby"
+        case .connection: "connection"
+        case .species: "species"
+        case .compendium(let entry): "compendium-\(entry.id)"
+        }
+    }
+
+    init?(rawValue: String) {
+        switch rawValue {
+        case "layers": self = .layers
+        case "places": self = .places
+        case "nearby": self = .nearby
+        case "connection": self = .connection
+        case "species": self = .species
+        default: return nil
+        }
+    }
 }
 
 struct ToastData: Equatable {

@@ -290,6 +290,8 @@ struct MapSelectionCard: View {
     let onSetWaypoint: () -> Void
     let onFly: () -> Void
     let onClose: () -> Void
+    var onInfo: (() -> Void)? = nil
+    var onHide: (() -> Void)? = nil
 
     private var distance: Double? {
         guard let player else { return nil }
@@ -368,6 +370,27 @@ struct MapSelectionCard: View {
                 }
                 .buttonStyle(PressableStyle())
             }
+
+            if onInfo != nil || onHide != nil {
+                HStack(spacing: 8) {
+                    if let onInfo {
+                        accessoryButton(
+                            title: "Field guide",
+                            symbol: "book.closed.fill",
+                            tint: Theme.gold,
+                            action: onInfo
+                        )
+                    }
+                    if let onHide {
+                        accessoryButton(
+                            title: "Hide species",
+                            symbol: "eye.slash.fill",
+                            tint: Theme.rust,
+                            action: onHide
+                        )
+                    }
+                }
+            }
         }
         .padding(14)
         .background {
@@ -380,11 +403,64 @@ struct MapSelectionCard: View {
                 .shadow(color: .black.opacity(0.5), radius: 22, y: 10)
         }
     }
+
+    private func accessoryButton(
+        title: String,
+        symbol: String,
+        tint: Color,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol)
+                .font(.label(10.5, weight: .bold))
+                .foregroundStyle(tint)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 8)
+                .background(Capsule().fill(tint.opacity(0.09)))
+                .overlay(Capsule().strokeBorder(tint.opacity(0.2), lineWidth: 1))
+        }
+        .buttonStyle(PressableStyle())
+    }
 }
 
 // MARK: - Waypoint chip
 
 // MARK: - Species filter chip
+
+struct HiddenSpeciesChip: View {
+    let count: Int
+    var onOpen: () -> Void
+    var onClear: () -> Void
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button(action: onOpen) {
+                HStack(spacing: 7) {
+                    Image(systemName: "eye.slash.fill")
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(Theme.rust)
+                    Text("\(count) HIDDEN")
+                        .font(.label(9, weight: .bold))
+                        .tracking(0.6)
+                        .foregroundStyle(Theme.parchment)
+                }
+                .padding(.horizontal, 10)
+                .padding(.vertical, 7)
+                .background(Capsule().fill(Theme.ink.opacity(0.78)))
+                .overlay(Capsule().strokeBorder(Theme.rust.opacity(0.22), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+
+            Button("Show all", action: onClear)
+                .font(.label(8, weight: .bold))
+                .foregroundStyle(Theme.gold)
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .background(Capsule().fill(Theme.ink.opacity(0.55)))
+                .buttonStyle(.plain)
+        }
+    }
+}
 
 struct SpeciesFilterChip: View {
     let summary: String

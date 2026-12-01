@@ -226,6 +226,19 @@ enum StaticData {
         compendium.first { $0.key == key }
     }
 
+    /// The compendium entry for a live map name, e.g. "American Badger" or "Bluegill".
+    static func compendiumEntry(named name: String, category: String? = nil) -> CompendiumEntry? {
+        let sections = category.map { key in compendium.filter { $0.key == key } } ?? compendium
+        for section in sections {
+            if let entry = section.entries.first(where: {
+                $0.name.localizedCaseInsensitiveCompare(name) == .orderedSame
+            }) {
+                return entry
+            }
+        }
+        return nil
+    }
+
     // MARK: Loading
 
     private static func decode<T: Decodable>(_ type: T.Type, from resource: String) -> T? {
