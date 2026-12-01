@@ -290,7 +290,7 @@ fun MapNearbySheet(
             Text("What is loaded around you", style = MaterialTheme.typography.displaySmall, color = Rd.Parchment)
             GoldRule(Modifier.padding(vertical = 8.dp))
             Text(
-                "The plugin rescans loaded animals, fish, horses and loot about once a second.",
+                "The plugin rescans loaded animals, fish, horses, plants and loot about once a second.",
                 style = MaterialTheme.typography.bodySmall,
                 color = Rd.Dim,
             )
@@ -359,7 +359,7 @@ fun SpeciesFilterSheet(container: AppContainer, onDismiss: () -> Unit) {
     val selected by game.speciesFilter.collectAsStateWithLifecycle()
     var query by rememberSaveable { mutableStateOf("") }
 
-    val allSpecies = remember(game.staticData) {
+    val allSpecies = remember(game.staticData.pedModels) {
         game.staticData.pedModels.values
             .filter { it.kind == LiveKind.ANIMAL || it.kind == LiveKind.FISH || it.kind == LiveKind.HORSE }
             .associate { it.name to it.kind }

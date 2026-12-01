@@ -1,0 +1,2 @@
+# The apps compare data files by SHA-256 with the copies on GitHub Pages, so the bytes must match on every OS.
+data/** -text

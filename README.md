@@ -145,10 +145,15 @@ xcrun devicectl device process launch --device <UDID> \
 
 The variable is compiled out of Release builds.
 
-### Regenerating resources
+### Game data
 
-- `python3 tools/build_app_data.py` bakes `web/locations.js`, `web/compendium.js`, and `web/models.js` into the iOS and Android JSON resources. Run it after updating any of those.
-- `node tools/build_guide_data.mjs` rebuilds the animal field guide and crafting database from RDR2 Field Ledger (MIT) and the naturalist almanac. It needs network access.
+Both apps read their game data (compendium, field guide, crafting, horses, map locations, animal models) from the JSON files in `data/v1/`. The apps bundle a copy, and the `Publish data` workflow serves the folder on GitHub Pages at `https://golubaca.github.io/rdr2-unofficial-companion/data/v1/`. When an app opens (at most once an hour), it fetches `manifest.json`, downloads only the files whose SHA-256 changed, and swaps them in while the app is open. So **a data fix reaches players when it's pushed to `main`, without an app release.** If a download fails, the app keeps the data it has. An app update drops the downloaded copies and starts from its own bundled data.
+
+Data changes that older apps can't read (a renamed or retyped field) go in a new `data/v2/` folder with an app release that reads it. Old apps keep reading `v1`. Adding a field is fine in `v1`.
+
+- `python3 tools/build_app_data.py` bakes `web/locations.js`, `web/compendium.js`, and `web/models.js` into `data/v1/`. Run it after updating any of those.
+- `node tools/build_guide_data.mjs` rebuilds the animal field guide and crafting database in `data/v1/` from RDR2 Field Ledger (MIT) and the naturalist almanac. It needs network access. Fixes for species the source files under the wrong animal go in its `OWN_GROUP` table.
+- `tools/build_manifest.py` writes the manifest; the workflow runs it, so there's no need to commit one.
 - `swift tools/make_icon.swift` redraws the 1024 px app icon.
 
 The app fetches map tiles from `s.rsg.sc` and needs internet the first time an
@@ -158,7 +163,7 @@ successful connection so the overview survives offline.
 
 ## Android app
 
-The Android client lives in `android/` and uses Kotlin, Jetpack Compose, OkHttp WebSockets, and the same generated JSON assets as the iOS app. It targets Android 26+ and compiles against SDK 36. The Gradle wrapper is committed, so only JDK 17 and the Android SDK are required.
+The Android client lives in `android/` and uses Kotlin, Jetpack Compose, OkHttp WebSockets, and the same `data/v1` JSON as the iOS app. It targets Android 26+ and compiles against SDK 36. The Gradle wrapper is committed, so only JDK 17 and the Android SDK are required.
 
 ```bash
 cd android
@@ -174,8 +179,6 @@ Install `android/app/build/outputs/apk/debug/app-debug.apk` on a device or emula
 - The app reconnects when it returns to the foreground; Android can suspend the socket in the background.
 
 The Android client uses the same `watchStats`/`watchObjects` paging as the iOS app. It includes the map, character, journal, codex, crafting guide, local checklist, species filter, and connection settings. Map marker glyphs and labels are still being aligned with the iOS visual treatment.
-
-`tools/build_app_data.py` and `tools/build_guide_data.mjs` write both the iOS `Resources` and `android/app/src/main/assets` copies. Keep those generated files out of manual edits.
 
 ## Plugin build and install (Windows)
 
@@ -231,7 +234,7 @@ address into the box. It shows live stats and a position map with your trail.
 - Mouse wheel: zoom
 - Drag: pan
 - Map icons panel: turn shop and collectible icons on or off (the browser remembers your choice)
-- **Nearby (live)**: horses (breed and coat), animals, fish, gold and money bags that the game has loaded around you, refreshed every second. That's roughly what's within a few hundred metres, not the whole map. Dead animals are faded. Animal tooltips show pelt stars (★★☆), and perfect (3-star) animals have their own layer, which is on by default.
+- **Nearby (live)**: horses (breed and coat), animals, fish, plants, gold and money bags that the game has loaded around you, refreshed every second. Plants load within about 70 m. That's roughly what's within a few hundred metres, not the whole map. Dead animals are faded. Animal tooltips show pelt stars (★★☆), and perfect (3-star) animals have their own layer, which is on by default.
 - Right-click an icon: mark it collected (faded with ✓); right-click again to undo. The "Collected" button switches between fading and hiding them. Treasure icons mark themselves when you pick up gold or money within 4 m and the nearest treasure icon is within 30 m. The game doesn't expose which collectibles you've already taken, so nothing older is known, and other kinds (cards, hats, ...) are marked by hand. Marks are saved in this browser only.
 
 The map uses Rockstar's Social Club tiles, so it needs internet. The game-to-map formula comes from the RDR2 Collectors Map project (jeanropke/RDR2CollectorsMap).
@@ -246,7 +249,7 @@ After regenerating, reload the dashboard with Ctrl+F5 so the browser doesn't kee
 
 Animal and horse names come from the game's ped model list in femga/rdr3_discoveries, baked into `web/models.js` by `python tools/build_models.py`.
 
-The compendium list (171 animals, 16 fish, 43 herbs) comes from Evasion3356/Rampagio (MIT), which extracted it from the game scripts. It's baked into `web/compendium.js` by `python tools/build_compendium.py`.
+The compendium list (178 animals, 30 fish, 43 plants) follows the in-game Compendium: names and order are in `tools/compendium_ingame.json`, and `python tools/build_compendium.py` bakes it into `web/compendium.js`. The stat ids are checked against Evasion3356/Rampagio (MIT), which extracted them from the game scripts; 24 ids Rampagio lacks (some animals and 14 legendary fish) are marked unverified until a save confirms them.
 
 ## Protocol (for clients)
 
@@ -302,7 +305,7 @@ Commands a client can send:
 
 The server ignores anything else, and any coordinate with an absolute value of 10000 or more. It also closes the connection on a message over 4 KB.
 
-`watchStats` and `watchObjects` each replace *your connection's* list of that kind (at most 128 entries). The state includes the stats every connected client is watching, merged. A list is dropped when its client disconnects, so re-send it after you connect. The app's `Catalogue.stats` holds the stats confirmed to work, and it pages the ~570 compendium stats through `watchStats` 70 at a time.
+`watchStats` and `watchObjects` each replace *your connection's* list of that kind (at most 256 entries; plugins before 1.1.0 keep 128). The state includes the stats every connected client is watching, merged. A list is dropped when its client disconnects, so re-send it after you connect. The app's `Catalogue.stats` holds the stats confirmed to work, and it pages the ~570 compendium stats through `watchStats` 70 at a time.
 
 ### Stats found in game
 
@@ -332,6 +335,10 @@ The iOS map uses Rockstar's map tiles (`https://s.rsg.sc/sc/images/games/RDR2/ma
 - No authentication. Anyone on your LAN can read the state and set waypoints. Don't port-forward 8765.
 - Story Mode only. In Red Dead Online (`NETWORK_IS_GAME_IN_PROGRESS`) the plugin sends only a paused notice instead of the state, ignores commands, and logs "online session: plugin paused". The dashboard and both apps show the notice. It resumes when you return to Story Mode.
 - The iOS app is iPhone-only for now, iOS 17+. Both apps need the map tiles to be reachable the first time an area is viewed. Everything else works offline.
+
+## Contributing
+
+Fixes are welcome, especially to the game data (missing or misnamed animals, wrong guide pages, misplaced markers). Fork the repo, make the change and open a pull request into `dev`. [CONTRIBUTING.md](CONTRIBUTING.md) explains where each piece of data comes from and how to regenerate it.
 
 ## License
 

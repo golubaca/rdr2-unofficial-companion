@@ -113,7 +113,7 @@ fun MapScreen(container: AppContainer, modifier: Modifier = Modifier) {
     var toast by remember { mutableStateOf<String?>(null) }
     val mapSizePx = Size(mapSize.width.toFloat(), mapSize.height.toFloat())
 
-    val markers = remember(camera, mapSize, state, nearby, layers, speciesFilter) {
+    val markers = remember(camera, mapSize, state, nearby, layers, speciesFilter, game.staticData.categories) {
         if (mapSize == IntSize.Zero) emptyList()
         else MapMarkerFactory.markers(game, camera, mapSizePx)
     }

@@ -17,10 +17,12 @@ struct RDR2CompanionApp: App {
                 .preferredColorScheme(.dark)
                 .tint(Theme.gold)
                 .onAppear { updateIdleTimer() }
+                .task { await DataFiles.shared.update() }
                 .onChange(of: scenePhase) { _, phase in
                     updateIdleTimer()
                     if phase == .active {
                         store.appBecameActive()
+                        Task { await DataFiles.shared.update() }
                     }
                 }
                 .onChange(of: store.keepAwake) { _, _ in

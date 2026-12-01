@@ -30,3 +30,6 @@ __pycache__/
 android/keystore.properties
 *.jks
 *.keystore
+
+# Written by tools/build_manifest.py; the Pages workflow makes the published one
+data/*/manifest.json

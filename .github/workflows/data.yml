@@ -1,0 +1,37 @@
+# Publishes data/ to GitHub Pages. The apps fetch data/v1/manifest.json from there and download changed files,
+# so data fixes reach players without an app release.
+name: Publish data
+
+on:
+  push:
+    branches: [main]
+    paths: ["data/**", "tools/build_manifest.py", ".github/workflows/data.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build site
+        run: |
+          mkdir _site
+          cp -r data _site/
+          for folder in _site/data/v*/; do python3 tools/build_manifest.py "$folder"; done
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deploy
+        uses: actions/deploy-pages@v4

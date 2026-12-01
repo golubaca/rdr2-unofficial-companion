@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalance
 import androidx.compose.material.icons.filled.AttachMoney
 import androidx.compose.material.icons.filled.Checkroom
+import androidx.compose.material.icons.filled.LocalFlorist
 import androidx.compose.material.icons.filled.ContentCut
 import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.Email
@@ -97,6 +98,7 @@ object MapSymbols {
         LiveKind.ANIMAL -> Icons.Filled.Forest
         LiveKind.PERFECT -> Icons.Filled.Star
         LiveKind.FISH -> Icons.Filled.SetMeal
+        LiveKind.PLANT -> Icons.Filled.LocalFlorist
         LiveKind.GOLD -> Icons.Filled.AttachMoney
         LiveKind.MONEY -> Icons.Filled.AccountBalance
     }
@@ -178,6 +180,7 @@ fun LiveKind.color(): Color = when (this) {
     LiveKind.ANIMAL -> dev.golubaca.rdr2companion.ui.Rd.Sage
     LiveKind.PERFECT -> dev.golubaca.rdr2companion.ui.Rd.Gold
     LiveKind.FISH -> dev.golubaca.rdr2companion.ui.Rd.Blue
+    LiveKind.PLANT -> dev.golubaca.rdr2companion.ui.Rd.Purple
     LiveKind.GOLD -> dev.golubaca.rdr2companion.ui.Rd.Gold
     LiveKind.MONEY -> dev.golubaca.rdr2companion.ui.Rd.Green
 }
@@ -187,6 +190,7 @@ private fun glyphFor(kind: LiveKind): String = when (kind) {
     LiveKind.ANIMAL -> "🐾"
     LiveKind.PERFECT -> "⭐"
     LiveKind.FISH -> "🐟"
+    LiveKind.PLANT -> "🌿"
     LiveKind.GOLD -> "💰"
     LiveKind.MONEY -> "💵"
 }

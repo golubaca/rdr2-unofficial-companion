@@ -164,6 +164,11 @@ function nearbyAt(player) {
     ["s_pickup_goldbar01x", Math.round((player.x - 120) * 10) / 10, Math.round((player.y + 60) * 10) / 10],
     ["p_moneybag01x", Math.round((player.x + 74) * 10) / 10, Math.round((player.y - 112) * 10) / 10],
     ["p_coinstack01", Math.round((player.x + 12) * 10) / 10, Math.round((player.y + 148) * 10) / 10],
+    // Plants arrive as several objects per plant, as in game; the apps merge them into one marker.
+    ["s_inv_parasol01bx", Math.round((player.x - 30) * 10) / 10, Math.round((player.y - 22) * 10) / 10],
+    ["s_inv_parasol01bx", Math.round((player.x - 30) * 10) / 10, Math.round((player.y - 22) * 10) / 10],
+    ["s_inv_raspberry01bx", Math.round((player.x + 36) * 10) / 10, Math.round((player.y + 20) * 10) / 10],
+    ["s_inv_raspberry01bx", Math.round((player.x + 37) * 10) / 10, Math.round((player.y + 21) * 10) / 10],
   ];
   return { peds, objects };
 }

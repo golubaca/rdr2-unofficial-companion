@@ -129,8 +129,7 @@ class GameRepository(
     val keepAwake = preferences.keepAwake
     val speciesFilter = preferences.speciesFilter
 
-    private val compKeySet = staticData.compendiumPairs.map { it.key }.toSet()
-    private val compendiumPages = maxOf(1, ceil(staticData.compendiumPairs.size / MAX_COMPENDIUM_PAGE.toDouble()).toInt())
+    private val compendiumPages: Int get() = maxOf(1, ceil(staticData.compendiumPairs.size / MAX_COMPENDIUM_PAGE.toDouble()).toInt())
 
     @Volatile private var generation = 0
     @Volatile private var webSocket: WebSocket? = null
@@ -369,7 +368,7 @@ class GameRepository(
 
     private fun sendWatchObjects() {
         val models = buildJsonArray {
-            for (model in staticData.liveObjectModels) {
+            for (model in staticData.watchedObjectModels) {
                 add(buildJsonArray { add(model) })
             }
         }
@@ -438,7 +437,7 @@ class GameRepository(
         val nextValues = _compStats.value.toMutableMap()
         val nextSeen = _compSeenKeys.value.toMutableSet()
         for ((key, element) in stats) {
-            if (key !in compKeySet) continue
+            if (key !in staticData.compendiumKeys) continue
             nextSeen += key
             (element as? JsonPrimitive)?.doubleOrNull?.let { nextValues[key] = it }
         }
@@ -495,7 +494,24 @@ class GameRepository(
                 quality = ped.quality,
             )
         }
+        val plants = mutableListOf<NearbyItem>()
         for ((index, obj) in nearby.objectItems().withIndex()) {
+            val herb = staticData.plantModels[obj.model]
+            if (herb != null) {
+                // A plant is several objects (stalks, flowers) a metre or two apart: show one marker per plant.
+                if (plants.none { it.model == herb && it.point.distanceTo(obj.point) < PLANT_MERGE_METRES }) {
+                    plants += NearbyItem(
+                        id = "plant-$index-$herb",
+                        kind = LiveKind.PLANT,
+                        name = staticData.plantNames[herb] ?: herb,
+                        point = obj.point,
+                        dead = false,
+                        quality = -1,
+                        model = herb,
+                    )
+                }
+                continue
+            }
             val kind = staticData.liveObjectKind[obj.model] ?: continue
             items += NearbyItem(
                 id = "obj-$index-${obj.model}",
@@ -507,6 +523,8 @@ class GameRepository(
                 model = obj.model,
             )
         }
+
+        items += plants
 
         if (items == lastNearbySignature) return
         lastNearbySignature = items
@@ -556,7 +574,7 @@ class GameRepository(
     fun isLiveVisible(item: NearbyItem): Boolean = when (item.kind) {
         LiveKind.ANIMAL, LiveKind.PERFECT, LiveKind.FISH, LiveKind.HORSE ->
             preferences.speciesFilter.value.isEmpty() || item.name in preferences.speciesFilter.value
-        LiveKind.GOLD, LiveKind.MONEY -> true
+        LiveKind.PLANT, LiveKind.GOLD, LiveKind.MONEY -> true
     }
 
     fun toggleSpecies(name: String) {
@@ -743,6 +761,7 @@ class GameRepository(
         /** The plugin protocol this app speaks. Raise it together with the plugin's PROTOCOL. */
         const val PROTOCOL = 1
         const val MAX_COMPENDIUM_PAGE = 70
+        const val PLANT_MERGE_METRES = 3.0
     }
 }
 

@@ -77,7 +77,7 @@
   <div id="compendium">
     <details><summary>Animals <span class="dim" id="comp-animals-sum"></span></summary><div id="comp-animals"></div></details>
     <details><summary>Fish <span class="dim" id="comp-fish-sum"></span></summary><div id="comp-fish"></div></details>
-    <details><summary>Herbs <span class="dim" id="comp-herbs-sum"></span></summary><div id="comp-herbs"></div></details>
+    <details><summary>Plants <span class="dim" id="comp-herbs-sum"></span></summary><div id="comp-herbs"></div></details>
     <div class="kv"><span>Horses</span><span class="dim" id="comp-horses-sum">-</span></div>
     <div class="kv"><span>Gangs</span><span class="dim" id="comp-gangs-sum">-</span></div>
   </div>
@@ -94,6 +94,7 @@
 <script src="locations.js"></script>
 <script src="compendium.js"></script>
 <script src="models.js"></script>
+<script src="plants.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const params = new URLSearchParams(location.search);
@@ -302,9 +303,12 @@ const OBJECT_GROUPS = {
 const OBJECT_KIND = Object.fromEntries(Object.entries(OBJECT_GROUPS).flatMap(([k, ms]) => ms.map(m => [m, k])));
 const objectLabel = m => /goldbar/.test(m) ? "Gold bar" : /nugget/.test(m) ? "Gold nugget" : /goldstack/.test(m) ? "Gold stack"
   : /goldcross/.test(m) ? "Gold cross" : /moneybag/.test(m) ? "Money bag" : /coin/.test(m) ? "Coins" : "Money";
-const watchObjects = () => send({ cmd: "watchObjects", models: Object.keys(OBJECT_KIND).map(m => [m]) });
+// Plants: several objects per plant (stalks, flowers), merged into one marker below. After gold and money,
+// because plugins before 1.1.0 watch only 128 models.
+const PLANT_OF = Object.fromEntries(PLANT_MODELS), HERB_NAME = Object.fromEntries(COMPENDIUM.herbs);
+const watchObjects = () => send({ cmd: "watchObjects", models: [...Object.keys(OBJECT_KIND), ...Object.keys(PLANT_OF)].map(m => [m]) });
 // PED_MODELS kinds (horse/animal/fish) map onto live_<kind>.
-const LIVE = [["live_perfect", "Animals ★★★ (perfect)", "⭐"], ["live_horse", "Horses", "🐎"], ["live_animal", "Animals", "🐾"], ["live_fish", "Fish", "🐟"],
+const LIVE = [["live_perfect", "Animals ★★★ (perfect)", "⭐"], ["live_horse", "Horses", "🐎"], ["live_animal", "Animals", "🐾"], ["live_fish", "Fish", "🐟"], ["live_plant", "Plants", "🌿"],
   ["live_gold", "Gold", "🪙"], ["live_money", "Money", "💵"]].map(([key, name, icon]) => ({ group: "Nearby (live)", key, name, icon, points: [] }));
 const STATIC_KEYS = LOCATIONS.map(c => c.key);
 LOCATIONS.push(...LIVE);
@@ -335,12 +339,18 @@ function renderNearby(n, p) {
     add(kind === "animal" && quality === 2 ? "live_perfect" : `live_${kind}`, x, y, name + stars, dead);
   }
   for (const [m, x, y] of n?.objects ?? []) if (OBJECT_KIND[m]) add(OBJECT_KIND[m], x, y, objectLabel(m));
+  const plants = [];
+  for (const [m, x, y] of n?.objects ?? []) {
+    const herb = PLANT_OF[m];
+    if (herb && !plants.some(q => q.herb === herb && Math.hypot(q.x - x, q.y - y) < 3)) plants.push({ herb, x, y });
+  }
+  for (const q of plants) add("live_plant", q.x, q.y, HERB_NAME[q.herb] ?? q.herb);
   for (const c of LIVE) { const el = $("filters").querySelector(`input[data-key="${c.key}"] ~ .count`); if (el) el.textContent = counts[c.key]; }
 }
 
 // --- map icons (locations.js) ---------------------------------------------
 const FILTER_KEY = "rdr2c.filters";
-const DEFAULT_ON = LOCATIONS.filter(c => c.group === "Shops" || ["live_perfect", "live_horse", "live_gold", "live_money"].includes(c.key)).map(c => c.key);
+const DEFAULT_ON = LOCATIONS.filter(c => c.group === "Shops" || ["live_perfect", "live_horse", "live_plant", "live_gold", "live_money"].includes(c.key)).map(c => c.key);
 let enabled = new Set(DEFAULT_ON);
 try {
   // Saved as {on, known}; older saves are a plain array of the static keys. Categories added since start at their default.

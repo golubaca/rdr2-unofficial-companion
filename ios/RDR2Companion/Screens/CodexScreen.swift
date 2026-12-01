@@ -7,6 +7,7 @@ struct CodexScreen: View {
     @State private var query = ""
     @State private var filter: CodexFilter = .all
     @State private var loggedFirst = false
+    @FocusState private var searchFocused: Bool
     @State private var selectedEntry: CompendiumEntry? = {
         #if DEBUG
         if let id = ProcessInfo.processInfo.environment["RDR2_COMPANION_ANIMAL"] {
@@ -56,15 +57,19 @@ struct CodexScreen: View {
             ScrollView {
                 VStack(spacing: 16) {
                     header
+                        .simultaneousGesture(dismissSearchKeyboard)
                     summaryCard
+                        .simultaneousGesture(dismissSearchKeyboard)
                     listCard
                     footer
+                        .simultaneousGesture(dismissSearchKeyboard)
                 }
                 .padding(.horizontal, 16)
                 .padding(.top, 14)
                 .padding(.bottom, 30)
             }
             .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.immediately)
         }
         .sheet(item: $selectedEntry) { entry in
             detailSheet(for: entry)
@@ -198,6 +203,7 @@ struct CodexScreen: View {
                         .foregroundStyle(Theme.gold.opacity(0.85))
                 }
             }
+            .simultaneousGesture(dismissSearchKeyboard)
 
             HStack(spacing: 4) {
                 ForEach(StaticData.compendium) { category in
@@ -222,6 +228,7 @@ struct CodexScreen: View {
             }
             .padding(3)
             .background(Capsule().fill(Theme.ink.opacity(0.45)))
+            .simultaneousGesture(dismissSearchKeyboard)
 
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass")
@@ -232,6 +239,9 @@ struct CodexScreen: View {
                     .foregroundStyle(Theme.parchment)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
+                    .focused($searchFocused)
+                    .submitLabel(.done)
+                    .onSubmit { searchFocused = false }
                 if !query.isEmpty {
                     Button {
                         query = ""
@@ -288,6 +298,7 @@ struct CodexScreen: View {
                 }
                 .buttonStyle(.plain)
             }
+            .simultaneousGesture(dismissSearchKeyboard)
 
             if filtered.isEmpty {
                 VStack(spacing: 8) {
@@ -303,6 +314,7 @@ struct CodexScreen: View {
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 34)
+                .simultaneousGesture(dismissSearchKeyboard)
             } else {
                 LazyVStack(spacing: 0) {
                     let bases = store.compBases(for: categoryKey)
@@ -319,6 +331,7 @@ struct CodexScreen: View {
                         }
                     }
                 }
+                .simultaneousGesture(dismissSearchKeyboard)
             }
         }
         .padding(15)
@@ -331,6 +344,10 @@ struct CodexScreen: View {
                 }
                 .shadow(color: .black.opacity(0.25), radius: 14, y: 8)
         }
+    }
+
+    private var dismissSearchKeyboard: some Gesture {
+        TapGesture().onEnded { searchFocused = false }
     }
 
     private func count(for filter: CodexFilter) -> Int {

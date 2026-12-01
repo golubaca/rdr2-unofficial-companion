@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Builds the iOS and Android static game guide from openly licensed community data:
+// Builds the game guide in data/v1 (bundled by both apps, served by GitHub Pages) from openly licensed community data:
 //
 //   Northy151-91/RDR2-field-ledger (MIT)
 //     animal clean-kill/habitat notes, Trapper sets, Trapper/Pearson/Fence items,
@@ -16,14 +16,12 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const OUT = path.join(ROOT, "ios", "RDR2Companion", "Resources");
-const ANDROID_OUT = path.join(ROOT, "android", "app", "src", "main", "assets");
+const OUT = path.join(ROOT, "data", "v1");
 const LEDGER_URL = "https://raw.githubusercontent.com/Northy151-91/RDR2-field-ledger/main/index.html";
 const NATURALIST = "https://raw.githubusercontent.com/LukyVj/rdr2-naturalist-almanac/master";
 const ROCKSTAR_PHOTO = "https://s.rsg.sc/sc/images/games/RDR2/compendium/CMPNDM_ANIMALS";
 
 fs.mkdirSync(OUT, { recursive: true });
-fs.mkdirSync(ANDROID_OUT, { recursive: true });
 
 const ledgerHtml = await text(LEDGER_URL);
 const naturalistAll = JSON.parse(await text(`${NATURALIST}/data/all.json`));
@@ -305,6 +303,28 @@ function groupPhoto(species) {
   return null;
 }
 
+// The field ledger files some species under another animal's group (with that animal's hunting notes and
+// crafting keys); give them their own page and replace the copied fields.
+const OWN_GROUP = {
+  "Alligator Snapping Turtle": {
+    group: { name: "Snapping Turtles", class: "Reptiles" },
+    fix: {
+      weapon: "Bow with Small Game Arrows",
+      bait: "",
+      behaviour: "Slow; rests at the water's edge and in shallow water",
+      warning: "",
+      craftKeys: [],
+    },
+  },
+};
+for (const [speciesName, { group, fix }] of Object.entries(OWN_GROUP)) {
+  const from = ANIMALS.find((candidate) => (candidate.species || []).some((animal) => animal.name === speciesName));
+  if (!from) throw new Error(`OWN_GROUP: no group has ${speciesName}`);
+  const animal = from.species.find((candidate) => candidate.name === speciesName);
+  from.species = from.species.filter((candidate) => candidate !== animal);
+  ANIMALS.push({ ...group, species: [{ ...animal, ...fix }] });
+}
+
 const groups = ANIMALS.map((group) => {
   const species = (group.species || []).map((animal) => {
     const natural = naturalistFor(animal.name);
@@ -379,7 +399,9 @@ function aliasedGroupName(entryName) {
     [/\bjavelina\b/, "Peccaries"],
     [/\bpossum\b/, "Opossums"],
     [/\brabbit\b/, "Rabbits & Hares"],
-    [/\bturtle snap/, "Alligators"],
+    [/\bsnapping turtle\b/, "Snapping Turtles"],
+    [/\belk\b/, "Elk"],
+    [/\bpronghorn\b/, "Pronghorn"],
   ];
   for (const [pattern, group] of rules) if (pattern.test(key)) return group;
   const compactRules = {
@@ -433,7 +455,10 @@ for (const group of groups) {
 }
 
 const fish = COMPENDIUM.fish.map(([id, name]) => {
-  const fishMatch = bestMatch(name, naturalistFish, "name", 0.48);
+  // The fuzzy match ignores "Legendary", so it would pick the normal fish's text; take the legendary fish's own text
+  // when the almanac has some (over 40 characters, which skips notes like "(can't actually be caught)").
+  const ownText = (entry) => [].concat(entry.description || []).join(" ").trim().length > 40;
+  const fishMatch = naturalistFish.find((entry) => entry.name === name && ownText(entry)) || bestMatch(name, naturalistFish, "name", 0.48);
   const natural = fishMatch || naturalistFor(name);
   const description = Array.isArray(natural?.description)
     ? natural.description.filter(Boolean).join("\n\n")
@@ -506,15 +531,13 @@ const craftingPayload = {
   materials: DATA.materials,
 };
 
-for (const directory of [OUT, ANDROID_OUT]) {
-  fs.writeFileSync(path.join(directory, "guide_animals.json"), JSON.stringify(animalPayload));
-  fs.writeFileSync(path.join(directory, "guide_crafting.json"), JSON.stringify(craftingPayload));
-  fs.writeFileSync(path.join(directory, "guide_horses.json"), JSON.stringify(horses));
-}
+fs.writeFileSync(path.join(OUT, "guide_animals.json"), JSON.stringify(animalPayload));
+fs.writeFileSync(path.join(OUT, "guide_crafting.json"), JSON.stringify(craftingPayload));
+fs.writeFileSync(path.join(OUT, "guide_horses.json"), JSON.stringify(horses));
 
 console.log(`animals: ${groups.length} groups, ${groups.reduce((n, g) => n + g.species.length, 0)} species`);
 console.log(`photos: ${groups.filter((g) => g.photo).length}/${groups.length} groups`);
 console.log(`compendium map: ${Object.keys(compendiumToGroup).length}/${animalCompendium.length}, unmatched: ${unmatchedAnimals.join(", ")}`);
 console.log(`fish: ${fish.length}, plants: ${plants.length}, horses: ${horses.length}`);
 console.log(`trapper: ${trapper.length}, sets: ${trapperSets.length}, camp: ${camp.length}, fence: ${talismans.length}, recipes: ${recipes.length}`);
-console.log(`written to ${OUT} and ${ANDROID_OUT}`);
+console.log(`written to ${OUT}`);
