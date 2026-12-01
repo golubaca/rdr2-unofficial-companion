@@ -12,6 +12,9 @@ import pathlib
 import sys
 
 
+DATA_VERSION = 2
+
+
 def main(folder: pathlib.Path) -> None:
     files = {
         path.name: hashlib.sha256(path.read_bytes()).hexdigest()
@@ -22,7 +25,11 @@ def main(folder: pathlib.Path) -> None:
         raise SystemExit(f"no data files in {folder}")
     for name in files:
         json.loads((folder / name).read_text(encoding="utf-8"))  # refuse to publish a broken file
-    manifest = {"generated": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"), "files": files}
+    manifest = {
+        "version": DATA_VERSION,
+        "generated": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds"),
+        "files": files,
+    }
     (folder / "manifest.json").write_text(json.dumps(manifest, indent=1) + "\n", encoding="utf-8")
     print(f"{folder / 'manifest.json'}: {len(files)} files")
 

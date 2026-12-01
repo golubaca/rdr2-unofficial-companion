@@ -9,6 +9,9 @@ import Observation
 final class DataFiles: @unchecked Sendable {  // replaced only on the main actor (see reload)
     static let shared = DataFiles()
     static let baseURL = URL(string: "https://golubaca.github.io/rdr2-unofficial-companion/data/v1/")!
+    /// Bundled game data at least this new must win over an older Pages copy.
+    /// Raise this together with DATA_VERSION in tools/build_manifest.py.
+    static let minimumDataVersion = 2
 
     private(set) var staticData = StaticData.Loaded()
     private(set) var guideData = GuideData.Loaded()
@@ -53,9 +56,15 @@ final class DataFiles: @unchecked Sendable {  // replaced only on the main actor
         checking = true
         defer { checking = false }
         do {
-            struct Manifest: Decodable { let files: [String: String] }
+            struct Manifest: Decodable {
+                let version: Int?
+                let files: [String: String]
+            }
             let manifest = try JSONDecoder().decode(Manifest.self, from: await fetch("manifest.json"))
             lastCheck = Date()  // only once online; offline launches try again next time the app opens
+            // A live copy from before this app's bundled data is older, even if
+            // its hashes differ. Keep the bundled files until Pages catches up.
+            guard (manifest.version ?? 0) >= Self.minimumDataVersion else { return }
             var changed: [(name: String, data: Data)] = []
             for (name, hash) in manifest.files.sorted(by: { $0.key < $1.key }) {
                 guard name.wholeMatch(of: /[a-z_]+\.json/) != nil,
