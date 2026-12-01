@@ -25,6 +25,14 @@ class Preferences(context: Context, staticData: StaticData) {
     )
     val layers: StateFlow<Set<String>> = _layers.asStateFlow()
 
+    init {
+        // The Plants layer arrived after the first release; saved layer lists predate it. Turn it on once, then leave it.
+        if (!prefs.getBoolean("plantLayerSeeded", false)) {
+            prefs.edit().putBoolean("plantLayerSeeded", true).apply()
+            setLayers(_layers.value + LiveKind.PLANT.key)
+        }
+    }
+
     private val _showTrail = MutableStateFlow(prefs.getBoolean("showTrail", true))
     val showTrail: StateFlow<Boolean> = _showTrail.asStateFlow()
 
