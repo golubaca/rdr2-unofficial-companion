@@ -120,6 +120,13 @@ final class GameStore {
         keepAwake = defaults.object(forKey: "keepAwake") as? Bool ?? true
         if let savedLayers = defaults.stringArray(forKey: "layerKeys") {
             layers = Set(savedLayers)
+            // The Plants layer arrived after the first release. Turn it on once
+            // for existing installs too; their saved layer list predates it.
+            if !defaults.bool(forKey: "plantLayerSeeded") {
+                layers.insert(LiveKind.plant.key)
+                defaults.set(true, forKey: "plantLayerSeeded")
+                defaults.set(Array(layers).sorted(), forKey: "layerKeys")
+            }
         } else {
             layers = StaticData.defaultLayerKeys
         }
