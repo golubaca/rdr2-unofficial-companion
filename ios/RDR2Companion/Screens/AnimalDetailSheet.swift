@@ -85,7 +85,7 @@ struct AnimalDetailSheet: View {
                 HStack(alignment: .top) {
                     HStack(spacing: 6) {
                         TagPill(text: group.className, tint: Theme.gold, fill: Theme.ink.opacity(0.7))
-                        if species?.legendary == true || group.legendary {
+                        if species?.legendary == true {
                             TagPill(text: "Legendary", tint: Theme.gold, fill: Theme.gold.opacity(0.16))
                         }
                     }

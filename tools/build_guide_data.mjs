@@ -325,6 +325,26 @@ for (const [speciesName, { group, fix }] of Object.entries(OWN_GROUP)) {
   ANIMALS.push({ ...group, species: [{ ...animal, ...fix }] });
 }
 
+// The field ledger separates Rocky Mountain elk into its Bulls and Cows
+// groups while the legendary elk gets its own Elk group. Move both normal
+// species into Elk so a live "Elk" opens the right page instead of the
+// legendary one.
+const MOVE_SPECIES = {
+  "Rocky Mountain Bull Elk": "Elk",
+  "Rocky Mountain Cow Elk": "Elk",
+};
+for (const [speciesName, targetName] of Object.entries(MOVE_SPECIES)) {
+  const target = ANIMALS.find((candidate) => candidate.name === targetName);
+  if (!target) throw new Error(`MOVE_SPECIES: no group named ${targetName}`);
+  const from = ANIMALS.find((candidate) => (candidate.species || []).some((animal) => animal.name === speciesName));
+  if (!from) throw new Error(`MOVE_SPECIES: no group has ${speciesName}`);
+  const animal = from.species.find((candidate) => candidate.name === speciesName);
+  from.species = from.species.filter((candidate) => candidate !== animal);
+  if (!target.species.some((candidate) => candidate.name === speciesName)) {
+    target.species.push(animal);
+  }
+}
+
 const groups = ANIMALS.map((group) => {
   const species = (group.species || []).map((animal) => {
     const natural = naturalistFor(animal.name);
